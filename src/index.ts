@@ -11,6 +11,7 @@ import type {} from '@deepseek-ai/dsh-subprocess'
 import type {} from '@deepseek-ai/dsh-llm'
 import { subprocessRunner } from './host/cron-service.ts'
 import { registerCronPanelRoutes } from './host/routes.ts'
+import { registerCronTools } from './host/ai-tools.ts'
 
 /** 所需服务：路由注册表与托管子进程接缝。llm 可选——缺失时自然语言解析回退本地正则。 */
 export const inject = ['webServer', 'subprocess'] as const
@@ -22,6 +23,8 @@ export function apply(ctx: Context): void {
   // 直接读 ctx.llm 属性在未注入时会抛错并让 fiber 失败。
   const llm = ctx.get('llm') ?? null
   ctx.effect(() => registerCronPanelRoutes(ctx, runner, llm), 'dsh-cron-panel: /cron-panel routes')
+  // 让模型知道「定时任务」由本插件管理：注册 cron_panel_* 工具（旧 DSH 缺 tools 时自动跳过）。
+  ctx.effect(() => registerCronTools(ctx, runner), 'dsh-cron-panel: AI tools')
 }
 
 /** Cordis plugin entry — named + default export so the loader always resolves it. */

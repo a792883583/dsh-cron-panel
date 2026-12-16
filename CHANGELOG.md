@@ -2,6 +2,14 @@
 
 `dsh-cron-panel` 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.16] - 2026-12-16
+
+### Added
+
+- **给 AI 用的 `cron_panel_*` 工具**（`ctx.tools.register`）：`cron_panel_list` / `cron_panel_create` / `cron_panel_update` / `cron_panel_delete`。装好插件后，用户在对话中说「创建一个定时任务」「我有哪些定时任务」，模型可直接读写本机 crontab，并与侧边栏「定时任务」面板保持同步（写入 `# dsh-cron:` 标记）。
+- 工具随带 `guidance` 系统提示：明确区分 dsh-cron-panel 的系统 crontab 任务与 DSH 内置 `schedule_*` 的会话提醒，提示模型优先使用 `cron_panel_*`。
+- 缺少 `tools` 服务的旧版 DSH 会自动跳过注册，不影响既有面板功能。
+
 ## [0.1.15] - 2026-12-16
 
 ### Changed

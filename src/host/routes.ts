@@ -124,7 +124,7 @@ exit \$EC
 `
 
 /** 确保 runner + 通知推送脚本存在（不存在则写入）。 */
-async function ensureRunnerScripts(): Promise<void> {
+export async function ensureRunnerScripts(): Promise<void> {
   const dir = join(homedir(), '.local', 'share')
   try {
     await writeFile(join(dir, 'dsh-cron-notify.sh'), NOTIFY_SCRIPT_CONTENT, { mode: 0o700 })
@@ -135,7 +135,7 @@ async function ensureRunnerScripts(): Promise<void> {
 }
 
 /** 简单的 5 字段 cron 表达式校验（放宽：允许星号、斜杠、逗号、问号、井号等字符）。 */
-const EXPR_RE = /^[0-9*/,?#A-Za-z-]+\s+[0-9*/,?#A-Za-z-]+\s+[0-9*/,?#A-Za-z-]+\s+[0-9*/,?#A-Za-z-]+\s+[0-9*/,?#A-Za-z-]+$/
+export const EXPR_RE = /^[0-9*/,?#A-Za-z-]+\s+[0-9*/,?#A-Za-z-]+\s+[0-9*/,?#A-Za-z-]+\s+[0-9*/,?#A-Za-z-]+\s+[0-9*/,?#A-Za-z-]+$/
 
 /** 插件管理条目的日志文件路径。 */
 function logPathFor(id: string): string {
@@ -143,7 +143,7 @@ function logPathFor(id: string): string {
 }
 
 /** 为管理条目命令追加日志重定向（幂等：已含则不动）。 */
-function withLogRedirect(command: string, id: string): string {
+export function withLogRedirect(command: string, id: string): string {
   if (/\s*>>\s*\S+dsh-cron-\S+\.log\s*2>&1\s*$/.test(command)) return command
   return `${command} >> ${logPathFor(id)} 2>&1`
 }
