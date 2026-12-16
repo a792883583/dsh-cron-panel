@@ -2,6 +2,12 @@
 
 `dsh-cron-panel` 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.17] - 2026-12-16
+
+### Fixed
+
+- **AI 用工具改完定时任务，侧边栏面板不自动刷新**：之前要等页面重载才看得到 `cron_panel_create` / `cron_panel_delete` 的结果。现在面板每 5 秒轻量刷新（页面隐藏时跳过），窗口获得焦点时立即刷新 —— 实测 AI 创建后自动出现、删除后自动消失。
+
 ## [0.1.16] - 2026-12-16
 
 ### Added

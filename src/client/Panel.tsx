@@ -153,6 +153,20 @@ export function CronPanel(props: {
     void reload()
   }, [reload, revision])
 
+  // AI 工具可在会话里改动 crontab，面板也要跟上：仅靠本地 revision 不够，定时轻量刷新。
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.hidden) return
+      void reload()
+    }, 5000)
+    const onFocus = (): void => { void reload() }
+    window.addEventListener('focus', onFocus)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [reload])
+
   ensureStyle()
   // 收起状态：模块折叠成一条小标题栏，让出中间区域；状态持久化。
   const [collapsed, setCollapsed] = useState(() => {
