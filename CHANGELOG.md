@@ -2,6 +2,13 @@
 
 `dsh-cron-panel` 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.15] - 2026-12-16
+
+### Changed
+
+- 侧边栏「定时任务」区块头对齐宿主「工作区」区块头：次级文字色、14px 字号 / 20px 行高 / 400 字重、12px 左内边距与 36px 高度；新增、收起按钮改用宿主 28×28 图标按钮（`--dsw-radius-sm`、hover 底色、focus-visible 描边）并补上 `aria-label`。
+- 面板内边距统一为 12px，文字/边框/悬停/强调色全部改用宿主语义 token（`--dsw-alias-*`、`--dsh-sidebar-*`），深浅主题自动跟随并移除手写深色覆盖。(#2)
+
 ## [0.1.14] - 2026-11-21
 
 ### Changed

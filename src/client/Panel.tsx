@@ -12,37 +12,34 @@ import { useT } from './i18n.ts'
 
 const STYLE = `
 .dsh-cron-panel {
-  --cp-fg: currentColor;
-  --cp-muted: rgba(140, 149, 159, 0.9);
-  --cp-border: rgba(128, 128, 128, 0.2);
-  --cp-hover: rgba(128, 128, 128, 0.1);
+  /* 复用宿主语义 token，深浅主题自动跟随；fallback 是旧主题色。 */
+  --cp-fg: var(--dsw-alias-label-primary, currentColor);
+  --cp-muted: var(--dsw-alias-label-tertiary, rgba(140, 149, 159, 0.9));
+  --cp-border: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.2));
+  --cp-hover: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.1));
   --cp-bg: transparent;
-  --cp-accent: #2563eb;
-  --cp-danger: #ef4444;
+  --cp-accent: var(--dsw-alias-state-business-primary, #2563eb);
+  --cp-danger: var(--dsw-alias-state-error-primary, #ef4444);
   color: var(--cp-fg);
   font-size: 12px;
 }
-[data-theme="dark"] .dsh-cron-panel,
-[data-ds-dark-theme] .dsh-cron-panel,
-html.dark .dsh-cron-panel {
-  --cp-muted: #94a3b8;
-  --cp-border: rgba(255, 255, 255, 0.12);
-  --cp-hover: rgba(255, 255, 255, 0.08);
-  --cp-accent: #3b82f6;
-  --cp-danger: #f87171;
-}
 .dsh-cron-panel * { box-sizing:border-box; }
-.dsh-cron-head { display:flex; align-items:center; gap:4px; padding:8px 10px 6px;
-  font-weight:600; font-size:12px; }
+/* 对齐宿主「工作区」区块头（bhn1Oq_sectionHeader / iconButton）。 */
+.dsh-cron-head { display:flex; align-items:center; gap:4px; height:36px;
+  padding:0 1px 0 var(--dsh-sidebar-row-padding, 12px); margin-right:-4px;
+  color:var(--dsw-alias-label-tertiary, var(--cp-muted));
+  font-weight:400; font-size:14px; line-height:20px; }
 .dsh-cron-head .spacer { flex:1; }
-.dsh-cron-add { border:none; background:transparent; color:var(--cp-muted); cursor:pointer;
-  width:22px; height:22px; border-radius:6px; display:flex; align-items:center;
-  justify-content:center; padding:0; }
-.dsh-cron-add:hover { background:var(--cp-hover); color:var(--cp-accent); }
+.dsh-cron-add { border:none; background:transparent; color:var(--dsw-alias-label-secondary, var(--cp-muted));
+  cursor:pointer; width:28px; height:28px; border-radius:var(--dsw-radius-sm, 8px);
+  display:flex; align-items:center; justify-content:center; padding:0; flex:none; }
+.dsh-cron-add:hover { background:var(--dsw-alias-interactive-bg-hover, var(--cp-hover)); }
+.dsh-cron-add:focus-visible { outline:var(--dsw-focus-ring-width, 2px) solid
+  var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, #2563eb)); outline-offset:-2px; }
 
-.dsh-cron-section { padding:6px 10px 2px; color:var(--cp-muted); font-size:11px;
+.dsh-cron-section { padding:6px 12px 2px; color:var(--cp-muted); font-size:11px;
   font-weight:600; text-transform:uppercase; letter-spacing:0.4px; }
-.dsh-cron-item { display:flex; align-items:center; gap:6px; padding:5px 10px; cursor:pointer;
+.dsh-cron-item { display:flex; align-items:center; gap:6px; padding:5px 8px; cursor:pointer;
   border-radius:6px; margin:0 4px; }
 .dsh-cron-item:hover { background:var(--cp-hover); }
 .dsh-cron-status-dot { width:6px; height:6px; border-radius:50%; flex:none; }
@@ -56,7 +53,7 @@ html.dark .dsh-cron-panel {
 .dsh-cron-platform-icon { font-size:10px; opacity:0.85; flex:none; margin-left:2px; }
 .dsh-cron-item .off { opacity:0.5; text-decoration:line-through; }
 .dsh-cron-item .del { color:var(--cp-danger); }
-.dsh-cron-hint { padding:6px 10px 8px; color:var(--cp-muted); line-height:1.6; }
+.dsh-cron-hint { padding:6px 12px 8px; color:var(--cp-muted); line-height:1.6; }
 .dsh-cron-hint b { color:var(--cp-fg); }
 /* 侧边栏收起时的紧凑图标轨 */
 /* 对齐官方侧栏图标尺寸 36×36、间距 48px、x=10：减少与上方图标的视觉断裂 */
@@ -112,7 +109,7 @@ html.dark .dsh-cron-rail-badge { --cp-rail-ring: #1b1f27; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .dsh-cron-rail-badge { --cp-rail-ring: #1b1f27; }
 }
-.dsh-cron-empty { padding:4px 10px 8px; color:var(--cp-muted); }
+.dsh-cron-empty { padding:4px 12px 8px; color:var(--cp-muted); }
 `
 
 let styleInjected = false
@@ -220,7 +217,7 @@ export function CronPanel(props: {
         <span className="spacer" />
         {!collapsed ? (
           <button type="button" className="dsh-cron-add" title={t('panel.add')}
-            onClick={() => onEdit(null)}>
+            aria-label={t('panel.add')} onClick={() => onEdit(null)}>
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"
               strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
               <path d="M8 3v10M3 8h10" />
@@ -228,7 +225,7 @@ export function CronPanel(props: {
           </button>
         ) : null}
         <button type="button" className="dsh-cron-add" title={collapsed ? t('panel.expand') : t('panel.collapse')}
-          onClick={toggleCollapsed}>
+          aria-label={collapsed ? t('panel.expand') : t('panel.collapse')} onClick={toggleCollapsed}>
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"
             strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             {collapsed ? <path d="M4 10l4-4 4 4" /> : <path d="M4 6l4 4 4-4" />}
