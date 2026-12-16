@@ -14,6 +14,11 @@ interface ToolRegistryLike {
   register(tool: unknown): unknown
 }
 
+interface SystemPromptLike {
+  section(definition: { name: string; order: number; text: string }): unknown
+  getSectionOrder?(name: string): number
+}
+
 interface ToolContent {
   type: 'text'
   text: string
@@ -27,7 +32,6 @@ interface ToolDefinition {
     schema: Record<string, unknown>
     render: (args: Record<string, unknown>, value: unknown) => ToolContent[]
   }
-  guidance?: { section: string; order: string; text: string }
   execute: (args: Record<string, unknown>, exec?: unknown) => Promise<unknown>
 }
 
@@ -131,6 +135,16 @@ export function registerCronTools(ctx: Context, runner: CronRunner): () => void 
     return () => {}
   }
   const disposers: Array<unknown> = []
+  // 0.2 的 tools.register 还没有 guidance 字段；用两端都有的 systemPrompt.section 挂同一段提示。
+  const systemPrompt = ctx.get('systemPrompt') as SystemPromptLike | undefined
+  if (systemPrompt !== undefined && typeof systemPrompt.section === 'function') {
+    const order = typeof systemPrompt.getSectionOrder === 'function'
+      ? systemPrompt.getSectionOrder('TOOL_SCHEDULE')
+      : 2500
+    disposers.push(systemPrompt.section({ name: 'tool:cron-panel', order: typeof order === 'number' ? order : 2500, text: GUIDANCE }))
+  } else {
+    console.warn('[dsh-cron-panel] systemPrompt service unavailable; guidance not registered')
+  }
   const defs: ToolDefinition[] = [
     {
       name: 'cron_panel_list',
@@ -143,7 +157,6 @@ export function registerCronTools(ctx: Context, runner: CronRunner): () => void 
         additionalProperties: false,
       },
       output: { schema: OUTPUT_SCHEMA, render },
-      guidance: { section: 'tool:cron-panel', order: 'TOOL_SCHEDULE', text: GUIDANCE },
       execute: (args) => listTasks(runner, args),
     },
     {

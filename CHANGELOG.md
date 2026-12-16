@@ -2,6 +2,12 @@
 
 `dsh-cron-panel` 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.18] - 2026-12-16
+
+### Fixed
+
+- **兼容旧版 DSH（0.2.2-rc.5，仍有很多用户）**：`guidance` 字段只有 DSH 0.3 的 `tools.register` 支持；改为用两代都有的 `systemPrompt.section` 注册同一段「cron_panel_* vs schedule_*」提示。已在 0.2.2-rc.5 隔离实例实测：工具 schema 与 guidance 均进入模型请求，`cron_panel_list` 真机调用成功。
+
 ## [0.1.17] - 2026-12-16
 
 ### Fixed
