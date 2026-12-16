@@ -65,6 +65,17 @@ dsh plugin --profile web add dsh-cron-panel
 
 > 本地开发时可用 `dsh plugin --profile web add link:/path/to/dsh-cron-panel` 以链接方式安装，修改源码后 `npm run build` 并刷新页面即可生效。
 
+## 开发与测试
+
+```sh
+npm ci
+npm run typecheck
+npm test
+```
+
+全离线、hermetic：`npm test` 用 esbuild 打包内部模块并构建产物，在临时 HOME（`CRON_TEST_HOME` 断言隔离）下跑 305 项断言 —— 单元（cron 表达式与 next 时间、中英文自然语言、crontab 解析与 applyOperation、nl-llm 流、cron-service 读写失败路径）、集成（routes create/list/update/delete/parse-nl/logs/clear-log/run-now 与 4 个 `cron_panel_*` AI 工具全链路、异常参数）、冒烟（host/client bundle 装载、`apply` 注册路由 / 工具 / guidance）。假 runner 代替真实 crontab，不动你的定时任务。CI：`.github/workflows/test.yml`。
+
+
 ## 反馈
 
 使用中遇到问题或有功能建议？欢迎到 [GitHub Issues](https://github.com/a792883583/dsh-cron-panel/issues) 反馈，帮助我们把插件做得更好。

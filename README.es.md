@@ -60,6 +60,17 @@ Reinicia `dsh web` y el panel «Tareas programadas» aparece debajo del selector
 
 > Para desarrollo local, instala mediante un enlace: `dsh plugin --profile web add link:/path/to/dsh-cron-panel`. Tras editar el código, ejecuta `npm run build` y actualiza la página para ver los cambios.
 
+## Desarrollo y pruebas
+
+```sh
+npm ci
+npm run typecheck
+npm test
+```
+
+Suite 100% offline y hermética: `npm test` empaqueta con esbuild, construye los bundles y ejecuta 305 aserciones en un HOME temporal (aislado vía `CRON_TEST_HOME`): unitarias (expresiones cron y próximos horarios, lenguaje natural zh/en, parseo de crontab y applyOperation, flujo nl-llm, rutas de error de cron-service), integración (rutas create/list/update/delete/parse-nl/logs/clear-log/run-now y los 4 tools de IA `cron_panel_*`, parámetros inválidos) y smoke (carga de bundles host/client, `apply` registra rutas / tools / guidance). Un runner falso sustituye al crontab real: no toca tus tareas. CI: `.github/workflows/test.yml`.
+
+
 ## Comentarios
 
 ¿Encontró un error o tiene una sugerencia? Abra un issue en [GitHub Issues](https://github.com/a792883583/dsh-cron-panel/issues) — sus comentarios nos ayudan a mejorar el plugin.

@@ -64,6 +64,17 @@ Restart `dsh web`, and the “Scheduled tasks” panel appears below the workspa
 
 > For local development, install via a link instead: `dsh plugin --profile web add link:/path/to/dsh-cron-panel`. After editing source, run `npm run build` and refresh the page to see changes.
 
+## Development & tests
+
+```sh
+npm ci
+npm run typecheck
+npm test
+```
+
+Fully offline and hermetic: `npm test` bundles internal modules with esbuild, builds the artifacts, and runs 305 assertions in a temp HOME (isolation asserted via `CRON_TEST_HOME`): unit (cron expressions and next-run times, Chinese/English natural language, crontab parsing and applyOperation, nl-llm stream, cron-service failure paths), integration (routes create/list/update/delete/parse-nl/logs/clear-log/run-now and the 4 `cron_panel_*` AI tools end to end, invalid params), and smoke (host/client bundle loading, `apply` registers routes / tools / guidance). A fake runner replaces the real crontab — your tasks are never touched. CI: `.github/workflows/test.yml`.
+
+
 ## Feedback
 
 Found a bug or have a feature request? Open an issue on [GitHub Issues](https://github.com/a792883583/dsh-cron-panel/issues) — your feedback helps us make the plugin better.

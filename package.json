@@ -1,6 +1,6 @@
 {
   "name": "dsh-cron-panel",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "description": "DSH web GUI scheduled-tasks panel: manage DSH agent reminders and system crontab entries from a sidebar panel with full-screen detail editing.",
   "license": "MIT",
   "author": "Jaden Tang <jaden.tang@sjfood.com>",
@@ -39,7 +39,8 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node scripts/test-runner.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-client-locale": ">=0.1.0-rc.6 <0.3.0",

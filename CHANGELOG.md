@@ -2,6 +2,13 @@
 
 `dsh-cron-panel` 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.19] - 2026-12-16
+
+### Added
+
+- 从零补齐 305 项断言的离线测试：单元、集成、冒烟（`tests/unit.test.mjs`、`integration.test.mjs`、`smoke.test.mjs` + `scripts/test-runner.mjs`），覆盖 cron 表达式与 next 时间、中英文自然语言、crontab 读写、routes 全链路、`cron_panel_*` AI 工具与 guidance。`npm test` 一键运行。
+- README 三语新增「开发与测试」；新增 `.github/workflows/test.yml`（Node 22：npm ci → typecheck → npm test）。
+
 ## [0.1.18] - 2026-12-16
 
 ### Fixed
