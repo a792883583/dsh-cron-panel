@@ -9,6 +9,7 @@ A scheduled-tasks panel for the DSH Web GUI: sits between the workspace selector
 - **Sidebar panel**: below the workspace selector, above settings; ➕ on the header to create, ▾ to collapse (collapses to a slim title bar; state is persisted)
 - **Separate sections & status indicators**: DSH tasks and system tasks are shown apart, with status indicator dots (🟢 success / 🔴 failure / ⚪ not run yet)
 - **Execution logs & one-click clear**: panel-created tasks log automatically with live refresh and a one-click "Clear logs" button to prevent file bloat
+- **AI-driven (v0.1.16+)**: model-visible `cron_panel_list / cron_panel_create / cron_panel_update / cron_panel_delete / cron_panel_logs` tools. Just tell the AI “run xx at 9 every day” or ask “what scheduled tasks do I have?” — it reads and writes the host crontab and keeps the sidebar panel in sync. Ask “why did my 9am task fail?” and the AI reads the recent log with `cron_panel_logs` (lastStatus + tail lines) to diagnose it; each task also returns `nextRuns` (next 3 run times). The built-in `schedule_*` is for in-session reminders only, not system cron tasks.
 - **Natural-language creation**: type “run backup every day at 9am”, “clean temp files every 30 minutes”, “every Monday at 8pm” and it is parsed into a cron expression automatically; manual expressions also supported
   - **Instant local parsing**: common Chinese/English phrasings resolve with zero latency, and the extracted "what to do" is auto-filled into the Agent Prompt
   - **LLM fallback refinement** (new in v0.1.12): languages and phrasings the local patterns cannot cover (Japanese, Korean, complex sentences) are parsed by your default model; when no model is configured or the call fails it silently falls back to the local result
@@ -72,7 +73,7 @@ npm run typecheck
 npm test
 ```
 
-Fully offline and hermetic: `npm test` bundles internal modules with esbuild, builds the artifacts, and runs 305 assertions in a temp HOME (isolation asserted via `CRON_TEST_HOME`): unit (cron expressions and next-run times, Chinese/English natural language, crontab parsing and applyOperation, nl-llm stream, cron-service failure paths), integration (routes create/list/update/delete/parse-nl/logs/clear-log/run-now and the 4 `cron_panel_*` AI tools end to end, invalid params), and smoke (host/client bundle loading, `apply` registers routes / tools / guidance). A fake runner replaces the real crontab — your tasks are never touched. CI: `.github/workflows/test.yml`.
+Fully offline and hermetic: `npm test` bundles internal modules with esbuild, builds the artifacts, and runs 314 assertions in a temp HOME (isolation asserted via `CRON_TEST_HOME`): unit (cron expressions and next-run times, Chinese/English natural language, crontab parsing and applyOperation, nl-llm stream, cron-service failure paths), integration (routes create/list/update/delete/parse-nl/logs/clear-log/run-now and the 4 `cron_panel_*` AI tools end to end, invalid params), and smoke (host/client bundle loading, `apply` registers routes / tools / guidance). A fake runner replaces the real crontab — your tasks are never touched. CI: `.github/workflows/test.yml`.
 
 
 ## Feedback

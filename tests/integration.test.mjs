@@ -250,8 +250,8 @@ function makeToolsHarness({ runner: toolRunnerState, order, systemPrompt = true,
 
 const toolRunner = makeFakeRunner('0 1 * * * echo system\n')
 const harness = makeToolsHarness({ runner: toolRunner, order: 2600 })
-const expectedTools = ['cron_panel_list', 'cron_panel_create', 'cron_panel_update', 'cron_panel_delete']
-checkDeep('registerCronTools 注册 4 个工具', harness.registered.map((definition) => definition.name), expectedTools)
+const expectedTools = ['cron_panel_list', 'cron_panel_create', 'cron_panel_update', 'cron_panel_delete', 'cron_panel_logs']
+checkDeep('registerCronTools 注册 5 个工具', harness.registered.map((definition) => definition.name), expectedTools)
 check('工具定义结构完整', harness.registered.every((definition) => typeof definition.description === 'string' && definition.description.length > 0 && definition.parameters?.type === 'object' && typeof definition.execute === 'function' && typeof definition.output?.render === 'function'))
 check('cron_panel_create 必填 expr/command', harness.registered[1]?.parameters?.required?.join(',') === 'expr,command')
 check('cron_panel_update 必填 id', harness.registered[2]?.parameters?.required?.join(',') === 'id')
@@ -262,7 +262,7 @@ check('guidance 通过 systemPrompt.section 注册', harness.sections.length ===
 check('guidance 文本提及工具与 schedule_*', typeof harness.sections[0]?.text === 'string' && expectedTools.every((name) => harness.sections[0].text.includes(name)) && harness.sections[0].text.includes('schedule_*') && harness.sections[0].text.includes('dsh-cron-panel'))
 checkDeep('getSectionOrder 使用 TOOL_SCHEDULE', harness.orderNames, ['TOOL_SCHEDULE'])
 
-const [listDef, createDef, updateDef, deleteDef] = harness.registered
+const [listDef, createDef, updateDef, deleteDef, logsDef] = harness.registered
 const toolList0 = await listDef.execute({})
 check('cron_panel_list 默认返回系统条目', toolList0.tasks.length === 1 && toolList0.tasks[0].id === 'sys-0' && toolList0.tasks[0].managed === false && toolList0.managed === 0)
 const toolListSysExcluded = await listDef.execute({ includeSystem: false })
@@ -286,9 +286,31 @@ check('cron_panel_list 省略零值与空通知字段', listedTask !== undefined
 const toolListManagedOnly = await listDef.execute({ includeSystem: false })
 check('cron_panel_list includeSystem=false 仅返回管理条目', toolListManagedOnly.tasks.length === 1 && toolListManagedOnly.tasks[0].id === createdTool.task.id && toolListManagedOnly.managed === 1)
 
+check('cron_panel_list 返回 nextRuns 预览', Array.isArray(listedTask?.nextRuns) && listedTask.nextRuns.length === 3 && listedTask.nextRuns.every((iso) => typeof iso === 'string' && !Number.isNaN(Date.parse(iso))))
+
+// ── cron_panel_logs：读插件日志（临时 HOME 下的真实文件）──
+const logsBefore = await logsDef.execute({ id: createdTool.task.id })
+check('cron_panel_logs 无日志文件时返回 lines=[] 且 none', logsBefore.lastStatus === 'none' && Array.isArray(logsBefore.lines) && logsBefore.lines.length === 0 && logsBefore.lineCount === 0)
+const aiLogDir = join(home, 'Library', 'Logs')
+mkdirSync(aiLogDir, { recursive: true })
+const aiLogFile = join(aiLogDir, `dsh-cron-${createdTool.task.id}.log`)
+writeFileSync(aiLogFile, 'run start\nhello output\nexit: 0\n')
+const logsAfter = await logsDef.execute({ id: createdTool.task.id })
+check('cron_panel_logs 返回日志尾与 lastStatus', logsAfter.id === createdTool.task.id && logsAfter.lastStatus === 'ok' && logsAfter.lineCount === 3 && logsAfter.lines.includes('hello output') && logsAfter.path === aiLogFile)
+const logsTail = await logsDef.execute({ id: createdTool.task.id, lines: 1 })
+check('cron_panel_logs lines 参数只取尾部', logsTail.lines.length === 1 && logsTail.lines[0] === 'exit: 0')
+await rejects('cron_panel_logs 不存在 id 报错', () => logsDef.execute({ id: 'missing-id' }), 'managed cron task not found: missing-id')
+await rejects('cron_panel_logs 拒绝系统条目', () => logsDef.execute({ id: 'sys-0' }), 'managed cron task not found: sys-0')
+await rejects('cron_panel_logs 非字符串 id 报错', () => logsDef.execute({ id: 123 }), 'id must be a string')
+writeFileSync(aiLogFile, 'ERROR: something failed\n')
+const logsErr = await logsDef.execute({ id: createdTool.task.id })
+check('cron_panel_logs 失败日志 lastStatus=err', logsErr.lastStatus === 'err')
+
+
 const updatedTool = await updateDef.execute({ id: createdTool.task.id, description: 'AI updated', expr: '15 8 * * 1-5', command: 'echo changed', enabled: false })
 check('cron_panel_update 返回更新结果', updatedTool.ok === true && updatedTool.task.id === createdTool.task.id && updatedTool.task.description === 'AI updated' && updatedTool.task.expr === '15 8 * * 1-5' && updatedTool.task.command === 'echo changed' && updatedTool.task.enabled === false)
 check('cron_panel_update 写入一次', toolRunner.writes().length === 2)
+check('cron_panel_create/update 也返回 nextRuns', Array.isArray(createdTool.task.nextRuns) && createdTool.task.nextRuns.length === 3 && Array.isArray(updatedTool.task.nextRuns) && updatedTool.task.nextRuns.length === 3)
 const toolList2 = await listDef.execute({ includeSystem: false })
 const listedUpdated = toolList2.tasks[0]
 check('cron_panel_update list 回读一致', listedUpdated?.description === 'AI updated' && listedUpdated.expr === '15 8 * * 1-5' && listedUpdated.command === 'echo changed' && listedUpdated.enabled === false)
@@ -318,12 +340,12 @@ check('cron_panel_delete 后 crontab 无管理标记', !toolRunner.text.includes
 await rejects('cron_panel_delete 重复删除报错', () => deleteDef.execute({ id: createdTool.task.id }), 'managed cron task not found')
 
 harness.dispose()
-check('registerCronTools disposer 释放 4 工具与 guidance', harness.counts.toolDisposers === 4 && harness.counts.sectionDisposers === 1)
+check('registerCronTools disposer 释放 5 工具与 guidance', harness.counts.toolDisposers === 5 && harness.counts.sectionDisposers === 1)
 
 const fallbackHarness = makeToolsHarness({ runner: makeFakeRunner(null) })
 check('systemPrompt 无排序信息时 order 回退 2500', fallbackHarness.sections.length === 1 && fallbackHarness.sections[0].order === 2500)
 const noPromptHarness = makeToolsHarness({ runner: makeFakeRunner(null), systemPrompt: false })
-check('无 systemPrompt 仍注册 4 个工具', noPromptHarness.registered.length === 4 && noPromptHarness.sections.length === 0)
+check('无 systemPrompt 仍注册 5 个工具', noPromptHarness.registered.length === 5 && noPromptHarness.sections.length === 0)
 const noToolsHarness = makeToolsHarness({ runner: makeFakeRunner(null), tools: false })
 check('无 tools 服务时安全跳过', noToolsHarness.registered.length === 0 && typeof noToolsHarness.dispose === 'function')
 

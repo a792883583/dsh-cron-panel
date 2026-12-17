@@ -138,7 +138,7 @@ export async function ensureRunnerScripts(): Promise<void> {
 export const EXPR_RE = /^[0-9*/,?#A-Za-z-]+\s+[0-9*/,?#A-Za-z-]+\s+[0-9*/,?#A-Za-z-]+\s+[0-9*/,?#A-Za-z-]+\s+[0-9*/,?#A-Za-z-]+$/
 
 /** 插件管理条目的日志文件路径。 */
-function logPathFor(id: string): string {
+export function logPathFor(id: string): string {
   return join(homedir(), 'Library', 'Logs', `dsh-cron-${id}.log`)
 }
 
@@ -149,7 +149,7 @@ export function withLogRedirect(command: string, id: string): string {
 }
 
 /** 读取日志文件尾部（最多 120 行，最新在最后）。 */
-async function readLogTail(file: string): Promise<string[]> {
+export async function readLogTail(file: string): Promise<string[]> {
   let text: string
   try {
     text = await readFile(file, 'utf8')
@@ -161,7 +161,7 @@ async function readLogTail(file: string): Promise<string[]> {
 }
 
 /** 读取日志文件最后一条执行状态（ok/err/none）。 */
-async function detectLastStatus(file: string | null): Promise<'ok' | 'err' | 'none'> {
+export async function detectLastStatus(file: string | null): Promise<'ok' | 'err' | 'none'> {
   if (!file) return 'none'
   try {
     const lines = await readLogTail(file)

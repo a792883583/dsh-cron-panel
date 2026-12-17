@@ -7,7 +7,7 @@ DSH Web GUI 的定时任务面板：位于侧边栏工作区与设置之间，�
 ## 功能
 
 - **侧边栏面板**：工作区下方、设置上方；标题右侧 ➕ 新增、▾ 收起（收起后折叠成一条小标题栏，状态持久化）
-- **AI 可直接操作（v0.1.16 新增）**：注册了模型可见的 `cron_panel_list / cron_panel_create / cron_panel_update / cron_panel_delete` 工具。安装后直接对 AI 说「每天 9 点帮我跑 xx」或「我有哪些定时任务」，AI 会读写本机 crontab 并同步到侧边栏「定时任务」面板（内置 `schedule_*` 只用于 DSH 会话提醒，与系统定时任务不同）。
+- **AI 可直接操作（v0.1.16 新增）**：注册了模型可见的 `cron_panel_list / cron_panel_create / cron_panel_update / cron_panel_delete / cron_panel_logs` 工具。安装后直接对 AI 说「每天 9 点帮我跑 xx」或「我有哪些定时任务」，AI 会读写本机 crontab 并同步到侧边栏「定时任务」面板任务失败时直接问「为什么今天 9 点的任务失败了？」，AI 会用 `cron_panel_logs` 读最近日志定位原因（返回 lastStatus 与日志尾）；每个任务还带 `nextRuns`（接下来 3 次执行时间）。（内置 `schedule_*` 只用于 DSH 会话提醒，与系统定时任务不同）。
 - **分区展示与状态指示**：DSH 定时任务（带管理标记）与系统定时任务分开显示，列表项配备执行状态圆点（🟢 成功 / 🔴 失败 / ⚪ 未执行）
 - **执行记录与一键清空**：面板创建的任务自动记录日志，支持实时刷新与一键清空日志文件，避免长期运行日志膨胀
 - **自然语言创建**：输入「每天上午 9 点运行备份」「每 30 分钟清理临时文件」「每周一晚上 8 点」即自动解析为 cron 表达式，也可手动填写
@@ -73,7 +73,7 @@ npm run typecheck
 npm test
 ```
 
-全离线、hermetic：`npm test` 用 esbuild 打包内部模块并构建产物，在临时 HOME（`CRON_TEST_HOME` 断言隔离）下跑 305 项断言 —— 单元（cron 表达式与 next 时间、中英文自然语言、crontab 解析与 applyOperation、nl-llm 流、cron-service 读写失败路径）、集成（routes create/list/update/delete/parse-nl/logs/clear-log/run-now 与 4 个 `cron_panel_*` AI 工具全链路、异常参数）、冒烟（host/client bundle 装载、`apply` 注册路由 / 工具 / guidance）。假 runner 代替真实 crontab，不动你的定时任务。CI：`.github/workflows/test.yml`。
+全离线、hermetic：`npm test` 用 esbuild 打包内部模块并构建产物，在临时 HOME（`CRON_TEST_HOME` 断言隔离）下跑 314 项断言 —— 单元（cron 表达式与 next 时间、中英文自然语言、crontab 解析与 applyOperation、nl-llm 流、cron-service 读写失败路径）、集成（routes create/list/update/delete/parse-nl/logs/clear-log/run-now 与 4 个 `cron_panel_*` AI 工具全链路、异常参数）、冒烟（host/client bundle 装载、`apply` 注册路由 / 工具 / guidance）。假 runner 代替真实 crontab，不动你的定时任务。CI：`.github/workflows/test.yml`。
 
 
 ## 反馈

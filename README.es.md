@@ -9,6 +9,7 @@ Un panel de tareas programadas para la GUI web de DSH: se sitúa entre el select
 - **Panel lateral**: debajo del selector de workspace y encima de los ajustes; ➕ en la cabecera para crear, ▾ para contraer (se pliega a una barra de título fina; el estado se guarda)
 - **Secciones separadas e indicadores de estado**: las tareas de DSH y del sistema se muestran por separado, con puntos indicadores de estado (🟢 éxito / 🔴 error / ⚪ no ejecutado aún)
 - **Registros de ejecución y limpieza en un clic**: las tareas registran automáticamente con actualización en vivo y botón para limpiar registros y evitar acumulación
+- **Control desde la IA (v0.1.16+)**: herramientas visibles para el modelo `cron_panel_list / cron_panel_create / cron_panel_update / cron_panel_delete / cron_panel_logs`. Dile a la IA «ejecuta xx todos los días a las 9» o pregunta «¿qué tareas programadas tengo?» — lee y escribe el crontab del host y mantiene sincronizado el panel lateral. Pregunta «¿por qué falló mi tarea de las 9?» y la IA lee el registro reciente con `cron_panel_logs` (lastStatus + últimas líneas); cada tarea incluye además `nextRuns` (próximas 3 ejecuciones). El `schedule_*` integrado solo sirve para recordatorios dentro de la sesión, no para tareas cron del sistema.
 - **Creación por lenguaje natural**: escribe «ejecutar copia cada día a las 9am», «limpiar temporales cada 30 minutos», «cada lunes a las 20h» y se parsea automáticamente a una expresión cron; también se admiten expresiones manuales
   - **Análisis local instantáneo**: las frases habituales en chino/inglés se resuelven sin latencia y el «qué hacer» extraído se rellena automáticamente en el Agent Prompt
   - **Refinado con LLM** (nuevo en v0.1.12): los idiomas y frases que los patrones locales no cubren (japonés, coreano, oraciones complejas) se analizan con tu modelo por defecto; si no hay modelo configurado o la llamada falla, se vuelve silenciosamente al resultado local
@@ -68,7 +69,7 @@ npm run typecheck
 npm test
 ```
 
-Suite 100% offline y hermética: `npm test` empaqueta con esbuild, construye los bundles y ejecuta 305 aserciones en un HOME temporal (aislado vía `CRON_TEST_HOME`): unitarias (expresiones cron y próximos horarios, lenguaje natural zh/en, parseo de crontab y applyOperation, flujo nl-llm, rutas de error de cron-service), integración (rutas create/list/update/delete/parse-nl/logs/clear-log/run-now y los 4 tools de IA `cron_panel_*`, parámetros inválidos) y smoke (carga de bundles host/client, `apply` registra rutas / tools / guidance). Un runner falso sustituye al crontab real: no toca tus tareas. CI: `.github/workflows/test.yml`.
+Suite 100% offline y hermética: `npm test` empaqueta con esbuild, construye los bundles y ejecuta 314 aserciones en un HOME temporal (aislado vía `CRON_TEST_HOME`): unitarias (expresiones cron y próximos horarios, lenguaje natural zh/en, parseo de crontab y applyOperation, flujo nl-llm, rutas de error de cron-service), integración (rutas create/list/update/delete/parse-nl/logs/clear-log/run-now y los 4 tools de IA `cron_panel_*`, parámetros inválidos) y smoke (carga de bundles host/client, `apply` registra rutas / tools / guidance). Un runner falso sustituye al crontab real: no toca tus tareas. CI: `.github/workflows/test.yml`.
 
 
 ## Comentarios

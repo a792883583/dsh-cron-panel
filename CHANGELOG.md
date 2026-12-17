@@ -2,6 +2,15 @@
 
 `dsh-cron-panel` 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.20] - 2026-12-17
+
+### Added
+
+- **AI 能查定时任务的日志了**：新增模型可见工具 `cron_panel_logs`（传任务 id，返回 lastStatus + 最近日志尾部，最多 120 行）——「为什么昨天备份没跑成功？」AI 可以自己看日志定位。
+- `cron_panel_list` / `create` / `update` 的返回带 `nextRuns`（接下来 3 次执行时间）；guidance 同步提到新工具。
+- 测试补到 314 项断言（新增 `cron_panel_logs` 正常 / 异常路径、`nextRuns` 预览）。
+- 三语 README 补充 AI 工具说明（英语 / 西语之前缺少这段）。
+
 ## [0.1.19] - 2026-12-16
 
 ### Added

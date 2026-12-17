@@ -48,7 +48,7 @@ const fake = makeFakeCtx({
 mod.apply(fake.ctx)
 check('apply 注册两个 effect', fake.effects.length === 2 && fake.effects.includes('dsh-cron-panel: /cron-panel routes') && fake.effects.includes('dsh-cron-panel: AI tools'))
 check('apply 注册 /cron-panel 路由', fake.routes.length === 1 && fake.routes[0].kind === 'prefix' && fake.routes[0].path === '/cron-panel' && typeof fake.routes[0].handler === 'function')
-checkDeep('apply 注册 4 个 AI 工具', registeredTools.map((definition) => definition.name), ['cron_panel_list', 'cron_panel_create', 'cron_panel_update', 'cron_panel_delete'])
+checkDeep('apply 注册 5 个 AI 工具', registeredTools.map((definition) => definition.name), ['cron_panel_list', 'cron_panel_create', 'cron_panel_update', 'cron_panel_delete', 'cron_panel_logs'])
 check('apply 注册 guidance', guidance?.name === 'tool:cron-panel' && typeof guidance?.text === 'string' && guidance.text.includes('cron_panel_list'))
 
 const nextRes = await callRoute(fake.routes[0].handler, '/cron-panel/next', { expr: '*/15 * * * *' })

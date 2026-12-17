@@ -7,7 +7,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { CronEntry, CronView } from '../core/types.ts'
 import { applyOperation, readCrontab, writeCrontab, withRunner, type CronRunner } from './cron-service.ts'
-import { EXPR_RE, ensureRunnerScripts, withLogRedirect } from './routes.ts'
+import { EXPR_RE, detectLastStatus, ensureRunnerScripts, logPathFor, readLogTail, withLogRedirect } from './routes.ts'
+import { nextRuns } from './cron-next.ts'
 
 /** 提供给工具注册表的定义（只需要 register 一个方法）。 */
 interface ToolRegistryLike {
@@ -38,7 +39,8 @@ interface ToolDefinition {
 const GUIDANCE = [
   '## dsh-cron-panel（「定时任务」侧边栏面板）',
   '本机已安装 dsh-cron-panel 插件，DSH 侧边栏的「定时任务」面板就是它的界面；其中的任务保存在本机 crontab，由本插件管理。',
-  '用户说「定时任务」「定时执行」「cron」「每天/每周…运行」或询问有哪些定时任务时，请使用 cron_panel_list / cron_panel_create / cron_panel_update / cron_panel_delete 管理并复核任务。',
+  '用户说「定时任务」「定时执行」「cron」「每天/每周…运行」或询问有哪些定时任务时，请使用 cron_panel_list / cron_panel_create / cron_panel_update / cron_panel_delete / cron_panel_logs 管理并复核任务。',
+  '任务没跑成功、想看某次执行发生了什么，用 cron_panel_logs 读最近日志（含 lastStatus）；列表里的 nextRuns 是接下来的执行时间。',
   '内置的 schedule_* 只用于 DSH 会话内提醒，不是这里的系统定时任务；只有用户明确说「在对话里/会话中提醒我」时才用 schedule_*。',
 ].join('\n')
 
@@ -57,7 +59,13 @@ function optionalBool(value: unknown): boolean | undefined {
   return typeof value === 'boolean' ? value : undefined
 }
 
+function nextRunPreview(expr: string, count = 3): string[] | undefined {
+  const result = nextRuns(expr, new Date(), count)
+  return result.ok ? result.next.map((at) => at.toISOString()) : undefined
+}
+
 function publicTask(entry: CronEntry): Record<string, unknown> {
+  const next = nextRunPreview(entry.expr)
   return {
     id: entry.id,
     description: entry.description,
@@ -65,6 +73,7 @@ function publicTask(entry: CronEntry): Record<string, unknown> {
     command: entry.command,
     enabled: entry.enabled,
     managed: entry.managed,
+    ...(next !== undefined ? { nextRuns: next } : {}),
     ...entry.notify ? { notify: entry.notify } : {},
     ...entry.retries ? { retries: entry.retries, retryDelaySec: entry.retryDelaySec } : {},
   }
@@ -95,7 +104,7 @@ async function createTask(runner: CronRunner, args: Record<string, unknown>): Pr
   const wrapped = withRunner(command, { notify: null, description, retries: 0, retryDelaySec: 60 })
   const finalCommand = withLogRedirect(wrapped, id)
   await writeCrontab(runner, applyOperation(view, { kind: 'create', id, description, expr, command: finalCommand, enabled }))
-  return { ok: true, task: { id, description, expr, command, enabled, managed: true } }
+  return { ok: true, task: { id, description, expr, command, enabled, managed: true, nextRuns: nextRunPreview(expr) ?? [] } }
 }
 
 async function updateTask(runner: CronRunner, args: Record<string, unknown>): Promise<unknown> {
@@ -116,7 +125,7 @@ async function updateTask(runner: CronRunner, args: Record<string, unknown>): Pr
   })
   const finalCommand = withLogRedirect(wrapped, entry.id)
   await writeCrontab(runner, applyOperation(view, { kind: 'update', entry, description, expr, command: finalCommand, enabled }))
-  return { ok: true, task: { id: entry.id, description, expr, command, enabled, managed: true } }
+  return { ok: true, task: { id: entry.id, description, expr, command, enabled, managed: true, nextRuns: nextRunPreview(expr) ?? [] } }
 }
 
 async function deleteTask(runner: CronRunner, args: Record<string, unknown>): Promise<unknown> {
@@ -125,6 +134,19 @@ async function deleteTask(runner: CronRunner, args: Record<string, unknown>): Pr
   const entry = findByManaged(view, id)
   await writeCrontab(runner, applyOperation(view, { kind: 'remove', entry }))
   return { ok: true, deleted: id }
+}
+
+async function logsTask(runner: CronRunner, args: Record<string, unknown>): Promise<unknown> {
+  const id = str(args.id, 'id')
+  const view = await readCrontab(runner)
+  const entry = findByManaged(view, id)
+  const file = logPathFor(entry.id)
+  const all = await readLogTail(file)
+  while (all.length > 0 && (all[all.length - 1] ?? '').trim() === '') all.pop()
+  const asked = typeof args.lines === 'number' && Number.isFinite(args.lines) ? Math.floor(args.lines) : 40
+  const max = Math.max(1, Math.min(120, asked))
+  const lastStatus = await detectLastStatus(file)
+  return { id, description: entry.description, expr: entry.expr, lastStatus, path: file, lineCount: all.length, lines: all.slice(-max) }
 }
 
 /** 注册模型可见的 cron_panel_* 工具；缺失 tools 服务时安全跳过（旧 DSH 也能加载）。 */
@@ -205,6 +227,21 @@ export function registerCronTools(ctx: Context, runner: CronRunner): () => void 
       },
       output: { schema: OUTPUT_SCHEMA, render },
       execute: (args) => deleteTask(runner, args),
+    },
+    {
+      name: 'cron_panel_logs',
+      description: 'Read the recent log output of a dsh-cron-panel managed cron task (lastStatus ok/err/none + tail lines) to diagnose why a scheduled task failed or what it printed. Use cron_panel_list to get the task id first. Only plugin-managed tasks are readable.',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Task id from cron_panel_list.' },
+          lines: { type: 'number', description: 'How many trailing lines to return (1-120, default 40).' },
+        },
+        required: ['id'],
+        additionalProperties: false,
+      },
+      output: { schema: OUTPUT_SCHEMA, render },
+      execute: (args) => logsTask(runner, args),
     },
   ]
   for (const def of defs) {
