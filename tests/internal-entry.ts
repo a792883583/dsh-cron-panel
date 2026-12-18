@@ -5,3 +5,6 @@ export * from '../src/host/routes.ts'
 export * from '../src/host/ai-tools.ts'
 export * from '../src/host/nl-llm.ts'
 export * from '../src/client/nl-cron.ts'
+
+export * from '../src/host/connectors.ts'
+export * from '../src/host/notify-bridge.ts'

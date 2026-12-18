@@ -104,13 +104,16 @@ export function makeFakeRunner(initial = null, options = {}) {
 export function makeFakeCtx({ services = {}, subprocess } = {}) {
   const routes = []
   const effects = []
+  const disposers = []
   const ctx = {
     get(name) {
       return Object.prototype.hasOwnProperty.call(services, name) ? services[name] : undefined
     },
     effect(execute, label) {
       effects.push(label)
-      return execute()
+      const result = execute()
+      if (typeof result === 'function') disposers.push(result)
+      return result
     },
     webServer: {
       register(route) {
@@ -122,7 +125,7 @@ export function makeFakeCtx({ services = {}, subprocess } = {}) {
     },
   }
   if (subprocess !== undefined) ctx.subprocess = subprocess
-  return { ctx, routes, effects }
+  return { ctx, routes, effects, disposers }
 }
 
 export function makeFakeSubprocess({ exitCode = 0, stdout = '', stderr = '' } = {}) {

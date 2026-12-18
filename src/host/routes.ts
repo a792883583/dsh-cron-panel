@@ -3,7 +3,7 @@
  * @module dsh-cron-panel/host/routes
  */
 
-import { readFile, writeFile, rm } from 'node:fs/promises'
+import { mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -15,6 +15,7 @@ import type { CronEntry, CronView, OpResult } from '../core/types.ts'
 import { applyOperation, readCrontab, writeCrontab, withRunner, stripRunner, type CronRunner } from './cron-service.ts'
 import { nextRuns } from './cron-next.ts'
 import { parseWithLlm, type NlParseResult } from './nl-llm.ts'
+import { listNativeConnectors } from './connectors.ts'
 
 type Envelope<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } }
 
@@ -85,17 +86,23 @@ function parseRetries(payload: unknown, fallback: { retries: number; retryDelayS
   return { retries, retryDelaySec }
 }
 
-/** 通知推送辅助脚本内容（cron 环境调用 /gateway/push）。 */
+/** 通知脚本（自动生成）：经本机回环桥交给宿主插件，由 DSH 原生连接器或 message-gateway 推送。 */
 const NOTIFY_SCRIPT_CONTENT = `#!/bin/bash
-# dsh-cron-panel 通知推送辅助脚本（由插件自动生成；任务完成后调用 message-gateway 推送）。
-# 用法: <script> '<platform|target|描述>' <exit_code>
-D="\$(printf '%s' "\$1" | base64 -d 2>/dev/null)"
+# dsh-cron-panel 通知脚本（自动生成）：经本机回环桥交给宿主插件，由原生连接器或消息平台推送。
+# 用法: <script> '<base64 platform|target|描述>' <exit_code>
+DSN="$1"
 EC="\${2:-0}"
-P="\${D%%|*}"; R="\${D#*|}"
-T="\${R%%|*}"; DESC="\${R#*|}"
-[ -n "\$P" ] && [ -n "\$T" ] || exit 0
-BODY="\$(printf '{\\"platform\\":\\"%s\\",\\"target\\":\\"%s\\",\\"title\\":\\"cron 任务完成\\",\\"content\\":\\"%s\\\\n退出码: %s\\"}' "\$P" "\$T" "\$DESC" "\$EC")"
-curl -s -m 10 -X POST http://127.0.0.1:3080/gateway/push -H 'content-type: application/json' -d "\$BODY" >/dev/null 2>&1 || true
+[ -n "$DSN" ] || exit 0
+BRIDGE="$HOME/.local/share/dsh-cron-panel-bridge.env"
+LOG="$HOME/.local/share/dsh-cron-notify.log"
+[ -r "$BRIDGE" ] || exit 0
+. "$BRIDGE"
+[ -n "$DSH_CRON_BRIDGE_PORT" ] && [ -n "$DSH_CRON_BRIDGE_TOKEN" ] || exit 0
+RESP="$(curl -sS -m 25 -X POST "http://127.0.0.1:\${DSH_CRON_BRIDGE_PORT}/notify" -H "x-cron-token: \${DSH_CRON_BRIDGE_TOKEN}" -H "x-cron-exit: \${EC}" -H 'content-type: text/plain' --data-binary "$DSN" 2>&1)"
+RC=$?
+case "$RESP" in *'"ok":true'*) exit 0 ;; esac
+printf '%s notify failed (curl=%s): %s\\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$RC" "$RESP" >> "$LOG" 2>/dev/null
+exit 0
 `
 
 /** 统一 runner 脚本内容（执行命令 + 失败重试 + 完成后通知）。 */
@@ -127,6 +134,7 @@ exit \$EC
 export async function ensureRunnerScripts(): Promise<void> {
   const dir = join(homedir(), '.local', 'share')
   try {
+    await mkdir(dir, { recursive: true })
     await writeFile(join(dir, 'dsh-cron-notify.sh'), NOTIFY_SCRIPT_CONTENT, { mode: 0o700 })
     await writeFile(join(dir, 'dsh-cron-run.sh'), RUN_SCRIPT_CONTENT, { mode: 0o700 })
   } catch (error) {
@@ -226,6 +234,12 @@ export function registerCronPanelRoutes(ctx: Context, runner: CronRunner, llm: u
       }
 
       try {
+        if (path === '/cron-panel/connectors') {
+          // 前端传入 refresh=true 时触发一次官方账号检查；其余轮询只读快照。
+          const refresh = bool(payload, 'refresh', false)
+          json(res, { ok: true, value: { connectors: listNativeConnectors(ctx, { refresh }) } })
+          return
+        }
         if (path === '/cron-panel/list') {
           const view = await readCrontab(runner)
           // 附带每条任务的最近执行状态指示

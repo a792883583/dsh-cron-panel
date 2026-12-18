@@ -251,21 +251,23 @@ export function CronPanel(props: {
         <>
           {error ? <div className="dsh-cron-empty" style={{ color: 'var(--cp-danger)' }}>{error}</div> : null}
 
-          <div className="dsh-cron-section">{t('section.dsh')}</div>
-          {managed.length === 0 ? (
-            <div className="dsh-cron-hint">
-              <b>{t('dsh.hint.title')}</b>：{t('dsh.hint.body')}
-              <div style={{ opacity: 0.75, marginTop: 4 }}>{t('dsh.hint.pending')}</div>
-            </div>
+          {managed.length === 0 && system.length === 0 ? (
+            <div className="dsh-cron-empty" title={t('dsh.hint.body')}>{t('panel.empty')}</div>
           ) : (
-            managed.map((entry) => <CronRow key={entry.id} entry={entry} onEdit={onEdit} />)
-          )}
-
-          <div className="dsh-cron-section">{t('section.system')}</div>
-          {system.length === 0 ? (
-            <div className="dsh-cron-empty">{t('empty.system')}</div>
-          ) : (
-            system.map((entry) => <CronRow key={entry.id} entry={entry} onEdit={onEdit} />)
+            <>
+              {managed.length > 0 ? (
+                <>
+                  <div className="dsh-cron-section">{t('section.dsh')}</div>
+                  {managed.map((entry) => <CronRow key={entry.id} entry={entry} onEdit={onEdit} />)}
+                </>
+              ) : null}
+              {system.length > 0 ? (
+                <>
+                  <div className="dsh-cron-section">{t('section.system')}</div>
+                  {system.map((entry) => <CronRow key={entry.id} entry={entry} onEdit={onEdit} />)}
+                </>
+              ) : null}
+            </>
           )}
         </>
       ) : null}

@@ -2,6 +2,22 @@
 
 `dsh-cron-panel` 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.21] - 2026-12-18
+
+### Added
+
+- **通过 DSH 官方连接器推送通知**：打开任务详情时读取 `connectorAccounts` 公开账号快照，列出飞书 / 企业微信 / 钉钉三个支持发消息的连接器；已连接的会出现在「DSH 连接器」分组并优先成为新任务默认渠道，任务结束后用官方 `lark-cli / wecom-cli / dws` 发送，插件不读取也不保存任何凭据。未开启 / 检查中 / 未连接 / 不可用的选项会显示状态并禁用。
+- 新路由 `POST /cron-panel/connectors`（`refresh:true` 触发一次官方账号检查）；详情弹窗按「DSH 连接器 / 消息平台（dsh-message-gateway）」分组，给出各自的 target 占位与说明（中 / 英 / 西）。
+- `cron_panel_create` / `cron_panel_update` 支持可选 `notify: { platform, target }`，`platform` 可为 `dsh-feishu / dsh-wecom / dsh-dingtalk` 或网关平台 id；guidance 同步说明。
+- 新增 `src/host/notify-bridge.ts`：仅监听 `127.0.0.1` 的随机端口 + 每次启动随机令牌（`x-cron-token`，0600 环境文件），把 crontab runner 的回调安全交给宿主插件。
+- 测试 314 → 347：`tests/connectors.test.mjs` 32 项断言覆盖连接器状态映射、刷新、CLI 参数（含空格保持单参数）、errcode 非 0 / success=false / 超时 / 非 0 退出码判定、网关分发、桥令牌拒绝、非法负载、未知路径与环境文件清理。
+
+### Fixed
+
+- **旧通知脚本在 DSH 0.3 下静默失败**：它硬编码 `http://127.0.0.1:3080/gateway/push` 且不带会话鉴权，实测新版 webserver 返回 401。现在 runner 通过回环桥交给宿主，`messageGateway.push` 直接调用宿主服务，原生连接器直接走官方 CLI；失败原因追加到 `~/.local/share/dsh-cron-notify.log`，且永不改变任务退出码。
+- `ensureRunnerScripts` 写入前自动创建 `~/.local/share`（修复全新 HOME 下 ENOENT），并在插件 apply 时即时刷新脚本，让已经存在的任务也用上新通道。
+- **侧边栏重复提示 / 空分组**：没有任务时只显示一行「暂无自定义定时任务」，有任务时才显示对应分区，不再堆叠「在对话中创建…」「当前会话提醒…」「暂无系统定时任务」多段文案。
+
 ## [0.1.20] - 2026-12-17
 
 ### Added

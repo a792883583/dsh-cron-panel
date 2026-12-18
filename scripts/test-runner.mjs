@@ -22,7 +22,7 @@ function runNode(label, args, env) {
   }
   if (result.stdout) process.stdout.write(result.stdout)
   if (result.stderr) process.stderr.write(result.stderr)
-  const summary = result.stdout.match(/^\[(unit|integration|smoke)\] (\d+) passed, (\d+) failed$/m)
+  const summary = result.stdout.match(/^\[(unit|integration|smoke|connectors)\] (\d+) passed, (\d+) failed$/m)
   if (summary !== null) {
     totals.passed += Number(summary[2])
     totals.failed += Number(summary[3])
@@ -45,8 +45,8 @@ try {
     logLevel: 'warning',
   })
   if (!runNode('build', [join(root, 'scripts', 'build.mjs')], process.env)) allOk = false
-  const env = { ...process.env, HOME: home, USERPROFILE: home, CRON_TEST_HOME: home, TZ: 'UTC' }
-  for (const name of ['unit', 'integration', 'smoke']) {
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CRON_TEST_HOME: home, DSH_HOME: join(home, '.dsh'), TZ: 'UTC' }
+  for (const name of ['unit', 'integration', 'smoke', 'connectors']) {
     if (!runNode(name, [join(root, 'tests', name + '.test.mjs'), packed], env)) allOk = false
   }
 } catch (error) {

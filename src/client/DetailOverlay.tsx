@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CronEntry } from '../core/types.ts'
-import type { CronPanelApi } from './api.ts'
+import type { CronPanelApi, NativeConnectorOption } from './api.ts'
 import { useT } from './i18n.ts'
 import { parseNaturalLanguage, parseNaturalLanguageTask } from './nl-cron.ts'
 
@@ -132,6 +132,8 @@ export function DetailOverlay(props: {
   // 完成后主动通知：平台 + 目标（走 message-gateway /gateway/push）。
   const [notifyPlatform, setNotifyPlatform] = useState(entry?.notify?.platform ?? 'telegram')
   const [notifyTarget, setNotifyTarget] = useState(entry?.notify?.target ?? '')
+  const [connectors, setConnectors] = useState<NativeConnectorOption[]>([])
+  const notifyPlatformTouched = useRef(false)
   // 失败自动重试：次数（0=不重试）与间隔秒。
   const [retries, setRetries] = useState(entry?.retries ?? 0)
   const [retryDelaySec, setRetryDelaySec] = useState(entry?.retryDelaySec ?? 60)
@@ -231,6 +233,33 @@ export function DetailOverlay(props: {
     return () => window.clearTimeout(timer)
   }, [expr, api])
 
+  // 打开详情时探测 DSH 官方连接器；仍在检查时按 1.2s 轮询快照。
+  useEffect(() => {
+    let active = true
+    let timer: number | undefined
+    const load = async (refresh: boolean): Promise<void> => {
+      const result = await api.connectors(refresh)
+      if (!active || !result.ok) return
+      const list = result.value.connectors
+      setConnectors(list)
+      if (list.some((item) => item.state === 'checking')) {
+        timer = window.setTimeout(() => { void load(false) }, 1200)
+      }
+    }
+    void load(true)
+    return () => {
+      active = false
+      if (timer !== undefined) window.clearTimeout(timer)
+    }
+  }, [api])
+
+  // 新任务未手动选择通知渠道时，优先采用已连接的 DSH 原生连接器。
+  useEffect(() => {
+    if (entry?.notify != null || notifyPlatformTouched.current) return
+    const first = connectors.find((item) => item.state === 'connected')
+    if (first !== undefined && notifyPlatform !== first.id) setNotifyPlatform(first.id)
+  }, [connectors, entry, notifyPlatform])
+
   // ESC 关闭。
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -241,6 +270,11 @@ export function DetailOverlay(props: {
   }, [onClose])
 
   ensureOverlayStyle()
+
+  const selectedConnector = connectors.find((item) => item.id === notifyPlatform)
+  const connectorStateLabel = (state: NativeConnectorOption['state']): string => t(`connector.state.${state}`)
+  const notifyPlaceholder = selectedConnector !== undefined ? t(`detail.notify.placeholder.${notifyPlatform}`) : t('detail.notify.placeholder')
+  const notifyHint = selectedConnector !== undefined ? t(`detail.notify.hint.${notifyPlatform}`) : t('detail.notify.hint')
 
   const pickPreset = (key: string): void => {
     setPreset(key)
@@ -509,18 +543,27 @@ export function DetailOverlay(props: {
           <label>{t('detail.notify')}</label>
           <div style={{ display: 'flex', gap: 8 }}>
             <select className="dsh-cron-input" value={notifyPlatform}
-              onChange={(event) => setNotifyPlatform(event.target.value)}
-              style={{ maxWidth: 150 }}>
-              <option value="telegram">Telegram</option>
-              <option value="discord">Discord</option>
-              <option value="wecom-aibot">企微智能机器人</option>
-              <option value="email">Email</option>
+              onChange={(event) => { notifyPlatformTouched.current = true; setNotifyPlatform(event.target.value) }}
+              style={{ maxWidth: 200 }}>
+              <optgroup label={t('detail.notify.group.dsh')}>
+                {connectors.map((item) => (
+                  <option key={item.id} value={item.id} disabled={item.state !== 'connected'}>
+                    {t(item.labelKey)}{item.state === 'connected' ? '' : ` · ${connectorStateLabel(item.state)}`}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={t('detail.notify.group.gateway')}>
+                <option value="telegram">Telegram</option>
+                <option value="discord">Discord</option>
+                <option value="wecom-aibot">企微智能机器人</option>
+                <option value="email">Email</option>
+              </optgroup>
             </select>
             <input className="dsh-cron-input mono" value={notifyTarget}
-              placeholder={t('detail.notify.placeholder')}
+              placeholder={notifyPlaceholder}
               onChange={(event) => setNotifyTarget(event.target.value)} />
           </div>
-          <div className="dsh-cron-hint">{taskMode === 'agent' ? t('detail.notify.agentHint') : t('detail.notify.hint')}</div>
+          <div className="dsh-cron-hint">{taskMode === 'agent' ? t('detail.notify.agentHint') : notifyHint}</div>
         </div>
 
         <div className="dsh-cron-field">

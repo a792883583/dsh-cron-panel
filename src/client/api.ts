@@ -7,6 +7,15 @@ import type { CronEntry, CronView, OpResult } from '../core/types.ts'
 
 export type Envelope<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } }
 
+/** 宿主返回的 DSH 原生连接器状态。 */
+export interface NativeConnectorOption {
+  id: string
+  packageName: string
+  labelKey: string
+  state: 'connected' | 'checking' | 'disconnected' | 'unavailable' | 'missing'
+  status: string
+}
+
 /** 面向 host /cron-panel 路由的 JSON 客户端。 */
 export class CronPanelApi {
   private async post<T>(path: string, payload: unknown): Promise<Envelope<T>> {
@@ -49,6 +58,11 @@ export class CronPanelApi {
 
   clearLogs(entry: CronEntry): Promise<Envelope<OpResult>> {
     return this.post('/cron-panel/clear-log', entry)
+  }
+
+  /** DSH 官方连接器（飞书 / 企微 / 钉钉）状态；refresh 触发一次官方账号检查。 */
+  connectors(refresh = false): Promise<Envelope<{ connectors: NativeConnectorOption[] }>> {
+    return this.post('/cron-panel/connectors', { refresh })
   }
 
   /** 下一次执行时间预览。 */

@@ -42,6 +42,7 @@ const GUIDANCE = [
   '用户说「定时任务」「定时执行」「cron」「每天/每周…运行」或询问有哪些定时任务时，请使用 cron_panel_list / cron_panel_create / cron_panel_update / cron_panel_delete / cron_panel_logs 管理并复核任务。',
   '任务没跑成功、想看某次执行发生了什么，用 cron_panel_logs 读最近日志（含 lastStatus）；列表里的 nextRuns 是接下来的执行时间。',
   '内置的 schedule_* 只用于 DSH 会话内提醒，不是这里的系统定时任务；只有用户明确说「在对话里/会话中提醒我」时才用 schedule_*。',
+  '完成后推送（notify）：platform 为 dsh-feishu / dsh-wecom / dsh-dingtalk 时走 DSH 原生连接器（需在「插件 → 连接器」已安装并授权，target 填对应会话 ID）；telegram / discord / wecom-aibot / email 走 message-gateway。不需要推送就省略 notify。',
 ].join('\n')
 
 const OUTPUT_SCHEMA = { type: 'object', additionalProperties: true }
@@ -57,6 +58,16 @@ function str(value: unknown, name: string): string {
 
 function optionalBool(value: unknown): boolean | undefined {
   return typeof value === 'boolean' ? value : undefined
+}
+
+/** 解析 AI 传入的通知配置：{ platform, target } 或 null。 */
+function parseNotifyArg(value: unknown): { platform: string; target: string } | null {
+  if (typeof value !== 'object' || value === null) return null
+  const rec = value as Record<string, unknown>
+  const platform = typeof rec.platform === 'string' ? rec.platform.trim() : ''
+  const target = typeof rec.target === 'string' ? rec.target.trim() : ''
+  if (platform === '' || target === '') return null
+  return { platform, target }
 }
 
 function nextRunPreview(expr: string, count = 3): string[] | undefined {
@@ -101,10 +112,11 @@ async function createTask(runner: CronRunner, args: Record<string, unknown>): Pr
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
   const view = await readCrontab(runner)
   await ensureRunnerScripts()
-  const wrapped = withRunner(command, { notify: null, description, retries: 0, retryDelaySec: 60 })
+  const notify = parseNotifyArg(args.notify)
+  const wrapped = withRunner(command, { notify, description, retries: 0, retryDelaySec: 60 })
   const finalCommand = withLogRedirect(wrapped, id)
   await writeCrontab(runner, applyOperation(view, { kind: 'create', id, description, expr, command: finalCommand, enabled }))
-  return { ok: true, task: { id, description, expr, command, enabled, managed: true, nextRuns: nextRunPreview(expr) ?? [] } }
+  return { ok: true, task: { id, description, expr, command, enabled, managed: true, ...(notify !== null ? { notify } : {}), nextRuns: nextRunPreview(expr) ?? [] } }
 }
 
 async function updateTask(runner: CronRunner, args: Record<string, unknown>): Promise<unknown> {
@@ -117,15 +129,16 @@ async function updateTask(runner: CronRunner, args: Record<string, unknown>): Pr
   const enabled = optionalBool(args.enabled) ?? entry.enabled
   if (expr === '' || command === '' || !EXPR_RE.test(expr)) throw new Error('invalid 5-field cron expression or empty command')
   await ensureRunnerScripts()
+  const notify = args.notify === undefined ? (entry.notify ?? null) : parseNotifyArg(args.notify)
   const wrapped = withRunner(command, {
-    notify: entry.notify ?? null,
+    notify,
     description,
     retries: entry.retries ?? 0,
     retryDelaySec: entry.retryDelaySec ?? 60,
   })
   const finalCommand = withLogRedirect(wrapped, entry.id)
   await writeCrontab(runner, applyOperation(view, { kind: 'update', entry, description, expr, command: finalCommand, enabled }))
-  return { ok: true, task: { id: entry.id, description, expr, command, enabled, managed: true, nextRuns: nextRunPreview(expr) ?? [] } }
+  return { ok: true, task: { id: entry.id, description, expr, command, enabled, managed: true, ...(notify !== null ? { notify } : {}), nextRuns: nextRunPreview(expr) ?? [] } }
 }
 
 async function deleteTask(runner: CronRunner, args: Record<string, unknown>): Promise<unknown> {
@@ -191,6 +204,7 @@ export function registerCronTools(ctx: Context, runner: CronRunner): () => void 
           expr: { type: 'string', description: '5-field cron expression, e.g. "0 9 * * *".' },
           command: { type: 'string', description: 'Shell command to run at each occurrence (executed via /bin/sh).' },
           enabled: { type: 'boolean', description: 'Whether the task is enabled (default: true).' },
+          notify: { anyOf: [{ type: 'object', properties: { platform: { type: 'string', description: 'dsh-feishu | dsh-wecom | dsh-dingtalk for an authorized DSH native connector, or a dsh-message-gateway platform id (telegram | discord | wecom-aibot | email).' }, target: { type: 'string', description: 'Conversation/chat id understood by that connector or gateway platform.' } }, required: ['platform', 'target'], additionalProperties: false }, { type: 'null' }], description: 'Optional completion push target. Omit to keep none; pass null to disable.' },
         },
         required: ['expr', 'command'],
         additionalProperties: false,
@@ -209,6 +223,7 @@ export function registerCronTools(ctx: Context, runner: CronRunner): () => void 
           expr: { type: 'string', description: 'New 5-field cron expression.' },
           command: { type: 'string', description: 'New shell command.' },
           enabled: { type: 'boolean' },
+          notify: { anyOf: [{ type: 'object', properties: { platform: { type: 'string', description: 'dsh-feishu | dsh-wecom | dsh-dingtalk for an authorized DSH native connector, or a dsh-message-gateway platform id (telegram | discord | wecom-aibot | email).' }, target: { type: 'string', description: 'Conversation/chat id understood by that connector or gateway platform.' } }, required: ['platform', 'target'], additionalProperties: false }, { type: 'null' }], description: 'Optional completion push target. Omit to keep none; pass null to disable.' },
         },
         required: ['id'],
         additionalProperties: false,
