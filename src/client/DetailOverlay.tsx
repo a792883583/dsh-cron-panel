@@ -10,6 +10,9 @@ import type { CronPanelApi, NativeConnectorOption } from './api.ts'
 import { useT } from './i18n.ts'
 import { parseNaturalLanguage, parseNaturalLanguageTask } from './nl-cron.ts'
 
+const GATEWAY_PLATFORM_IDS = ['telegram', 'discord', 'wecom-aibot', 'email']
+const GATEWAY_PLATFORM_LABELS: Record<string, string> = { telegram: 'Telegram', discord: 'Discord', 'wecom-aibot': '企微智能机器人', email: 'Email' }
+
 const OVERLAY_STYLE = `
 .dsh-cron-overlay { position:fixed; inset:0; z-index:1200; background:rgba(0,0,0,0.55);
   display:flex; align-items:center; justify-content:center; backdrop-filter:blur(6px);
@@ -133,6 +136,8 @@ export function DetailOverlay(props: {
   const [notifyPlatform, setNotifyPlatform] = useState(entry?.notify?.platform ?? 'telegram')
   const [notifyTarget, setNotifyTarget] = useState(entry?.notify?.target ?? '')
   const [connectors, setConnectors] = useState<NativeConnectorOption[]>([])
+  const [gatewayPlatforms, setGatewayPlatforms] = useState<string[] | null>(null)
+  const [channelsKnown, setChannelsKnown] = useState(false)
   const notifyPlatformTouched = useRef(false)
   // 失败自动重试：次数（0=不重试）与间隔秒。
   const [retries, setRetries] = useState(entry?.retries ?? 0)
@@ -239,9 +244,17 @@ export function DetailOverlay(props: {
     let timer: number | undefined
     const load = async (refresh: boolean): Promise<void> => {
       const result = await api.connectors(refresh)
-      if (!active || !result.ok) return
+      if (!active) return
+      if (!result.ok) {
+        // 探测失败按渠道未知处理，保留全部网关选项，避免误隐藏已有能力。
+        setChannelsKnown(true)
+        setGatewayPlatforms(null)
+        return
+      }
       const list = result.value.connectors
+      setChannelsKnown(true)
       setConnectors(list)
+      setGatewayPlatforms(result.value.gateway === undefined ? null : result.value.gateway.platforms)
       if (list.some((item) => item.state === 'checking')) {
         timer = window.setTimeout(() => { void load(false) }, 1200)
       }
@@ -253,12 +266,17 @@ export function DetailOverlay(props: {
     }
   }, [api])
 
-  // 新任务未手动选择通知渠道时，优先采用已连接的 DSH 原生连接器。
+  // 新任务未手动选择通知渠道时：优先 DSH 原生连接器，其次已连接的网关平台。
   useEffect(() => {
-    if (entry?.notify != null || notifyPlatformTouched.current) return
-    const first = connectors.find((item) => item.state === 'connected')
-    if (first !== undefined && notifyPlatform !== first.id) setNotifyPlatform(first.id)
-  }, [connectors, entry, notifyPlatform])
+    if (entry?.notify != null || notifyPlatformTouched.current || !channelsKnown) return
+    const firstConnector = connectors.find((item) => item.state === 'connected')
+    if (firstConnector !== undefined) {
+      if (notifyPlatform !== firstConnector.id) setNotifyPlatform(firstConnector.id)
+      return
+    }
+    const firstGateway = gatewayPlatforms !== null && gatewayPlatforms.length > 0 ? gatewayPlatforms[0] : undefined
+    if (firstGateway !== undefined && notifyPlatform !== firstGateway) setNotifyPlatform(firstGateway)
+  }, [connectors, gatewayPlatforms, channelsKnown, entry, notifyPlatform])
 
   // ESC 关闭。
   useEffect(() => {
@@ -275,6 +293,13 @@ export function DetailOverlay(props: {
   const connectorStateLabel = (state: NativeConnectorOption['state']): string => t(`connector.state.${state}`)
   const notifyPlaceholder = selectedConnector !== undefined ? t(`detail.notify.placeholder.${notifyPlatform}`) : t('detail.notify.placeholder')
   const notifyHint = selectedConnector !== undefined ? t(`detail.notify.hint.${notifyPlatform}`) : t('detail.notify.hint')
+  const gatewayHasChannels = channelsKnown && (gatewayPlatforms === null || gatewayPlatforms.length > 0)
+  const hasUsableChannel = connectors.some((item) => item.state === 'connected') || gatewayHasChannels
+  // 两个渠道来源都没有可用项且任务没有既有通知配置时，整段隐藏，避免无意义表单。
+  const showNotify = entry?.notify != null || (channelsKnown && hasUsableChannel)
+  const gatewayOptionIds = gatewayPlatforms === null || !channelsKnown
+    ? GATEWAY_PLATFORM_IDS
+    : GATEWAY_PLATFORM_IDS.filter((id) => gatewayPlatforms.includes(id) || id === notifyPlatform)
 
   const pickPreset = (key: string): void => {
     setPreset(key)
@@ -539,6 +564,7 @@ export function DetailOverlay(props: {
           </label>
         </div>
 
+        {showNotify ? (
         <div className="dsh-cron-field">
           <label>{t('detail.notify')}</label>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -553,10 +579,9 @@ export function DetailOverlay(props: {
                 ))}
               </optgroup>
               <optgroup label={t('detail.notify.group.gateway')}>
-                <option value="telegram">Telegram</option>
-                <option value="discord">Discord</option>
-                <option value="wecom-aibot">企微智能机器人</option>
-                <option value="email">Email</option>
+                {gatewayOptionIds.map((id) => (
+                  <option key={id} value={id}>{GATEWAY_PLATFORM_LABELS[id] ?? id}</option>
+                ))}
               </optgroup>
             </select>
             <input className="dsh-cron-input mono" value={notifyTarget}
@@ -565,6 +590,7 @@ export function DetailOverlay(props: {
           </div>
           <div className="dsh-cron-hint">{taskMode === 'agent' ? t('detail.notify.agentHint') : notifyHint}</div>
         </div>
+        ) : null}
 
         <div className="dsh-cron-field">
           <label>{t('detail.retry')}</label>

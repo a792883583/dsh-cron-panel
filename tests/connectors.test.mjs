@@ -111,4 +111,17 @@ check('未知路径返回 404', notFound.status === 404)
 stop()
 check('关闭通知桥后移除环境文件', !existsSync(envFile))
 
+
+// ---------- message-gateway 可用渠道探测 ----------
+const gwNone = m.listGatewayChannels({ get: () => undefined })
+checkDeep('无 messageGateway 服务 → available=false platforms=[]', gwNone, { available: false, platforms: [] })
+const gwOld = m.listGatewayChannels({ get: () => ({ push: async () => ({ ok: true, detail: '' }) }) })
+checkDeep('旧版网关无 pushablePlatforms → 未知(null)保留全部选项', gwOld, { available: true, platforms: null })
+const gwConnected = m.listGatewayChannels({ get: () => ({ push: async () => ({ ok: true, detail: '' }), pushablePlatforms: () => ['wecom-aibot', 'telegram', 42] }) })
+checkDeep('只保留已连接的平台 id', gwConnected, { available: true, platforms: ['wecom-aibot', 'telegram'] })
+const gwEmpty = m.listGatewayChannels({ get: () => ({ push: async () => ({ ok: true, detail: '' }), pushablePlatforms: () => [] }) })
+checkDeep('网关已启用但无连接平台 → available=false', gwEmpty, { available: false, platforms: [] })
+const gwThrow = m.listGatewayChannels({ get: () => ({ push: async () => ({ ok: true, detail: '' }), pushablePlatforms: () => { throw new Error('boom') } }) })
+checkDeep('pushablePlatforms 抛错时安全降级', gwThrow, { available: false, platforms: [] })
+
 finish('connectors')

@@ -2,6 +2,18 @@
 
 `dsh-cron-panel` 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.22] - 2026-12-18
+
+### Changed
+
+- **两个通知渠道都没启用时隐藏整个「完成后通知」区域**：新增任务若既没有已连接的 DSH 原生连接器（飞书 / 企业微信 / 钉钉），`message-gateway` 也没有已连接的可用平台，则不再显示无意义的下拉框与提示；已有 `notify` 配置的任务仍显示该区域，方便查看或清除旧配置。
+- 网关平台下拉不再固定罗列四个选项，而是只显示当前已连接可推送的平台（通过 `messageGateway.pushablePlatforms()` 获取）；没有原生连接器时，新任务自动默认选第一个已连接网关平台（例如已连接的企微智能机器人，而不是固定 Telegram）。探测失败或旧版网关无快照时保留全部网关选项，避免误隐藏。
+
+### Added
+
+- `/cron-panel/connectors` 响应新增 `gateway: { available, platforms }`；新增 `listGatewayChannels(ctx)` 结构化探测，不读取凭据。
+- 测试 347 → 352：新增网关渠道探测 5 项（无服务、旧版未知、仅已连接 id、空连接、异常降级）。
+
 ## [0.1.21] - 2026-12-18
 
 ### Added

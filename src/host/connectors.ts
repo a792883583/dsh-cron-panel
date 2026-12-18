@@ -265,6 +265,23 @@ export function buildConnectorMessage(request: CronNotifyRequest): string {
 
 interface MessageGatewayLike { push?: (platform: string, target: string, message: string, opts?: { title?: string }) => Promise<{ ok: boolean; detail: string }> }
 
+/** message-gateway 可主动推送的渠道快照；旧版本无 pushablePlatforms 时 platforms=null 表示未知（按全部可选处理）。 */
+export interface GatewayChannelsInfo { available: boolean; platforms: string[] | null }
+
+/** 读取 message-gateway 宿主服务的已连接渠道，不读取凭据。 */
+export function listGatewayChannels(ctx: Context): GatewayChannelsInfo {
+  const gateway = ctx.get('messageGateway') as (MessageGatewayLike & { pushablePlatforms?: () => unknown }) | undefined
+  if (gateway === undefined || gateway === null || typeof gateway.push !== 'function') return { available: false, platforms: [] }
+  if (typeof gateway.pushablePlatforms !== 'function') return { available: true, platforms: null }
+  try {
+    const raw = gateway.pushablePlatforms()
+    const platforms = Array.isArray(raw) ? raw.filter((item): item is string => typeof item === 'string') : []
+    return { available: platforms.length > 0, platforms }
+  } catch {
+    return { available: false, platforms: [] }
+  }
+}
+
 /** 分发通知：dsh-* 走官方连接器，其余平台走 message-gateway 宿主服务（不再走 401 的 HTTP 路由）。 */
 export async function dispatchNotification(ctx: Context, request: CronNotifyRequest): Promise<CronNotifyResult> {
   if (request.platform.startsWith('dsh-')) {

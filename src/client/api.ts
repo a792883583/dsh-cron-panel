@@ -7,6 +7,9 @@ import type { CronEntry, CronView, OpResult } from '../core/types.ts'
 
 export type Envelope<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } }
 
+/** message-gateway 可推送渠道：platforms=null 表示旧版网关未提供快照，按全部可选处理。 */
+export interface GatewayChannelsInfo { available: boolean; platforms: string[] | null }
+
 /** 宿主返回的 DSH 原生连接器状态。 */
 export interface NativeConnectorOption {
   id: string
@@ -61,7 +64,7 @@ export class CronPanelApi {
   }
 
   /** DSH 官方连接器（飞书 / 企微 / 钉钉）状态；refresh 触发一次官方账号检查。 */
-  connectors(refresh = false): Promise<Envelope<{ connectors: NativeConnectorOption[] }>> {
+  connectors(refresh = false): Promise<Envelope<{ connectors: NativeConnectorOption[]; gateway: GatewayChannelsInfo }>> {
     return this.post('/cron-panel/connectors', { refresh })
   }
 

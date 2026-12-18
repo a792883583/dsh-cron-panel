@@ -15,7 +15,7 @@ import type { CronEntry, CronView, OpResult } from '../core/types.ts'
 import { applyOperation, readCrontab, writeCrontab, withRunner, stripRunner, type CronRunner } from './cron-service.ts'
 import { nextRuns } from './cron-next.ts'
 import { parseWithLlm, type NlParseResult } from './nl-llm.ts'
-import { listNativeConnectors } from './connectors.ts'
+import { listGatewayChannels, listNativeConnectors } from './connectors.ts'
 
 type Envelope<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } }
 
@@ -237,7 +237,7 @@ export function registerCronPanelRoutes(ctx: Context, runner: CronRunner, llm: u
         if (path === '/cron-panel/connectors') {
           // 前端传入 refresh=true 时触发一次官方账号检查；其余轮询只读快照。
           const refresh = bool(payload, 'refresh', false)
-          json(res, { ok: true, value: { connectors: listNativeConnectors(ctx, { refresh }) } })
+          json(res, { ok: true, value: { connectors: listNativeConnectors(ctx, { refresh }), gateway: listGatewayChannels(ctx) } })
           return
         }
         if (path === '/cron-panel/list') {
