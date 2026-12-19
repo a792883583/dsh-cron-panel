@@ -274,7 +274,7 @@ export function registerCronPanelRoutes(ctx: Context, runner: CronRunner, llm: u
           const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
           const view = await readCrontab(runner)
           await ensureRunnerScripts()
-          const runnerCmd = withRunner(command, { notify, description, retries, retryDelaySec })
+          const runnerCmd = withRunner(command, { notify, description, retries, retryDelaySec, taskId: id })
           const finalCommand = withLogRedirect(runnerCmd, id)
           await writeCrontab(
             runner,
@@ -455,7 +455,7 @@ export function registerCronPanelRoutes(ctx: Context, runner: CronRunner, llm: u
           let finalCommand = command
           if (entryRef.managed) {
             await ensureRunnerScripts()
-            finalCommand = withRunner(finalCommand, { notify: finalNotify, description, retries, retryDelaySec })
+            finalCommand = withRunner(finalCommand, { notify: finalNotify, description, retries, retryDelaySec, taskId: entry.id })
             finalCommand = withLogRedirect(finalCommand, entryRef.id)
           }
           await writeCrontab(

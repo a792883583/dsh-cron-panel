@@ -113,7 +113,7 @@ async function createTask(runner: CronRunner, args: Record<string, unknown>): Pr
   const view = await readCrontab(runner)
   await ensureRunnerScripts()
   const notify = parseNotifyArg(args.notify)
-  const wrapped = withRunner(command, { notify, description, retries: 0, retryDelaySec: 60 })
+  const wrapped = withRunner(command, { notify, description, retries: 0, retryDelaySec: 60, taskId: id })
   const finalCommand = withLogRedirect(wrapped, id)
   await writeCrontab(runner, applyOperation(view, { kind: 'create', id, description, expr, command: finalCommand, enabled }))
   return { ok: true, task: { id, description, expr, command, enabled, managed: true, ...(notify !== null ? { notify } : {}), nextRuns: nextRunPreview(expr) ?? [] } }
@@ -135,6 +135,7 @@ async function updateTask(runner: CronRunner, args: Record<string, unknown>): Pr
     description,
     retries: entry.retries ?? 0,
     retryDelaySec: entry.retryDelaySec ?? 60,
+    taskId: entry.id,
   })
   const finalCommand = withLogRedirect(wrapped, entry.id)
   await writeCrontab(runner, applyOperation(view, { kind: 'update', entry, description, expr, command: finalCommand, enabled }))

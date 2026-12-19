@@ -37,10 +37,24 @@ check('纯文本正常输出不误判', m.interpretCliOutcome(0, 'sent!', '', nu
 // ---------- 通知正文 / 网关分发 ----------
 check('通知正文含描述与退出码', (() => { const text = m.buildConnectorMessage({ platform: 'dsh-feishu', target: 'oc_1', description: '每日备份', exitCode: 0 }); return text.includes('每日备份') && text.includes('退出码：0') })())
 check('空描述使用占位文案', m.buildConnectorMessage({ platform: 'dsh-wecom', target: 'u1', description: '', exitCode: 2 }).includes('（未填写描述）'))
+check('通知正文附最近输出', m.buildConnectorMessage({ platform: 'dsh-feishu', target: 'oc_1', description: '每日备份', exitCode: 1 }, 'FAILED token expired').includes('最近输出：\nFAILED token expired'))
+
+// ---------- 任务日志摘要 ----------
+const logDir = join(home, 'Library', 'Logs')
+mkdirSync(logDir, { recursive: true })
+writeFileSync(join(logDir, 'dsh-cron-tailtest.log'), 'old-one\nold-two\n\u001b[31mFAILED token expired\u001b[0m\nlast line\n' + 'x'.repeat(500) + '\n')
+const excerpt = m.readLogExcerpt('tailtest')
+check('日志摘要取最后 3 行并剥离 ANSI 颜色码', excerpt.includes('FAILED token expired') && excerpt.includes('last line') && !excerpt.includes('old-one') && !excerpt.includes('\u001b'))
+check('日志摘要截断超长行', excerpt.split('\n').pop().endsWith('…'))
+check('日志摘要非法 id / 缺失 / 不存在均返回空串', m.readLogExcerpt('../x') === '' && m.readLogExcerpt(undefined) === '' && m.readLogExcerpt('missing-file') === '')
+writeFileSync(join(logDir, 'dsh-cron-biglog.log'), 'prefix-gone\n' + 'a\n'.repeat(3000) + 'tail marker\n')
+check('大日志仅读末尾 4KB 且能取到尾部行', (() => { const text = m.readLogExcerpt('biglog'); return text.includes('tail marker') && !text.includes('prefix-gone') && text.split('\n').length <= 3 })())
 let pushed = null
 const gwCtx = { get: (name) => name === 'messageGateway' ? { push: async (platform, target, message, opts) => { pushed = { platform, target, message, opts }; return { ok: true, detail: 'ok' } } } : undefined }
 const gwResult = await m.dispatchNotification(gwCtx, { platform: 'telegram', target: '123', description: '日报', exitCode: 0 })
 check('非 dsh-* 走 messageGateway 宿主服务', gwResult.ok === true && pushed?.platform === 'telegram' && pushed?.opts?.title === 'cron 任务完成' && pushed?.message.includes('日报') && pushed.message.includes('退出码: 0'))
+const gwWithLog = await m.dispatchNotification(gwCtx, { platform: 'telegram', target: '123', description: '日报', exitCode: 1, taskId: 'tailtest' })
+check('网关通知附带任务日志摘要', gwWithLog.ok === true && pushed.message.includes('最近输出：') && pushed.message.includes('FAILED token expired'))
 const noGw = await m.dispatchNotification({ get: () => undefined }, { platform: 'discord', target: 'c', description: 'x', exitCode: 1 })
 check('message-gateway 不可用时给出明确失败', noGw.ok === false && noGw.detail.includes('message-gateway'))
 const unknownConnector = await m.dispatchNotification(gwCtx, { platform: 'dsh-unknown', target: 'x', description: 'x', exitCode: 0 })
@@ -89,6 +103,11 @@ check('wecom-cli 使用 aibot markdown 参数', wecomArgs[0] === 'message' && we
 const decoded = m.decodeNotifyDsn(Buffer.from('dsh-feishu|oc_1|每日|备份').toString('base64'), '7')
 checkDeep('DSN 解析：描述可含竖线、退出码来自 header', decoded, { platform: 'dsh-feishu', target: 'oc_1', description: '每日|备份', exitCode: 7 })
 check('DSN 空/缺字段返回 null', m.decodeNotifyDsn('', '0') === null && m.decodeNotifyDsn(Buffer.from('only-one').toString('base64'), '0') === null)
+const v2dsn = m.encodeRunnerDsn({ platform: 'dsh-feishu', target: 'oc_1', description: '每日|备份', taskId: 'job-1' })
+checkDeep('v2 DSN 往返保留 taskId 与含竖线描述', m.decodeRunnerDsn(v2dsn), { platform: 'dsh-feishu', target: 'oc_1', description: '每日|备份', taskId: 'job-1' })
+checkDeep('v2 DSN 接入通知桥解析出 taskId', m.decodeNotifyDsn(v2dsn, '5'), { platform: 'dsh-feishu', target: 'oc_1', description: '每日|备份', exitCode: 5, taskId: 'job-1' })
+check('非法 taskId 编码时忽略，解码异常 JSON 返回 null', m.decodeRunnerDsn(m.encodeRunnerDsn({ platform: 'dsh-feishu', target: 'oc_1', description: 'x', taskId: '../bad' }))?.taskId === undefined && m.decodeRunnerDsn(Buffer.from('v2:{bad').toString('base64')) === null)
+check('v2 缺 platform/target 返回 null；篡改 taskId 被丢弃', m.decodeRunnerDsn(Buffer.from('v2:{"p":"","t":"x","d":""}').toString('base64')) === null && m.decodeRunnerDsn(Buffer.from('v2:{"p":"dsh-feishu","t":"oc_1","d":"x","i":"../../evil"}').toString('base64'))?.taskId === undefined)
 
 const calls = []
 const stop = m.startNotifyBridge(async (request) => { calls.push(request); return { ok: true, detail: 'sent' } })

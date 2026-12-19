@@ -17,9 +17,9 @@ const OVERLAY_STYLE = `
 .dsh-cron-overlay { position:fixed; inset:0; z-index:1200; background:rgba(0,0,0,0.55);
   display:flex; align-items:center; justify-content:center; backdrop-filter:blur(6px);
   -webkit-backdrop-filter:blur(6px); }
-.dsh-cron-card { width:min(580px, calc(100vw - 48px)); max-height:calc(100vh - 64px); overflow:auto;
+.dsh-cron-card { width:min(580px, calc(100vw - 48px)); max-height:calc(100vh - 64px); overflow:auto; box-sizing:border-box;
   background:#ffffff; border:1px solid rgba(128,128,128,0.2);
-  border-radius:14px; box-shadow:0 20px 48px rgba(0,0,0,0.25); padding:20px 24px;
+  border-radius:14px; box-shadow:0 20px 48px rgba(0,0,0,0.25); padding:20px 24px 0;
   --cp-bg:#ffffff; --cp-fg:#0f172a; --cp-muted:#64748b; --cp-border:#e2e8f0;
   --cp-accent:#2563eb; --cp-danger:#ef4444; --cp-field:#ffffff; }
 [data-theme="dark"] .dsh-cron-card,
@@ -58,7 +58,9 @@ html.dark .dsh-cron-card {
 .dsh-cron-hint { font-size:11px; color:var(--cp-muted); margin-top:4px; line-height:1.4; }
 .dsh-cron-switch { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--cp-fg);
   cursor:pointer; user-select:none; }
-.dsh-cron-actions { display:flex; gap:10px; margin-top:20px; align-items:center; }
+.dsh-cron-actions { display:flex; gap:10px; align-items:center; position:sticky; bottom:0; z-index:1;
+  margin:20px -24px 0; padding:12px 24px 20px; background:var(--cp-bg);
+  border-top:1px solid var(--cp-border); border-radius:0 0 14px 14px; }
 .dsh-cron-btn { border:1px solid var(--cp-border); background:transparent; color:var(--cp-fg);
   border-radius:8px; padding:8px 16px; font-size:13px; font-weight:500; cursor:pointer; }
 .dsh-cron-btn:hover { background:rgba(128,128,128,0.08); }

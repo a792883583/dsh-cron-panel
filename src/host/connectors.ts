@@ -2,7 +2,7 @@
 // 连接器插件把账号注册到宿主 connectorAccounts 服务；本模块只读该服务的公开账号快照，
 // 实际发送沿用官方 CLI（lark-cli / wecom-cli / dws），不接触任何凭据文件。
 import { execFile } from 'node:child_process'
-import { accessSync, constants, existsSync, readdirSync } from 'node:fs'
+import { accessSync, closeSync, constants, existsSync, openSync, readSync, readdirSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
@@ -258,9 +258,40 @@ export async function sendNativeNotification(ctx: Context, platform: string, tar
 }
 
 /** 生成连接器通知正文。 */
-export function buildConnectorMessage(request: CronNotifyRequest): string {
+export function buildConnectorMessage(request: CronNotifyRequest, logExcerpt = ''): string {
   const task = request.description !== '' ? request.description : '（未填写描述）'
-  return `⏰ 定时任务完成\n${task}\n退出码：${request.exitCode}`
+  const base = `⏰ 定时任务完成\n${task}\n退出码：${request.exitCode}`
+  return logExcerpt === '' ? base : `${base}\n\n最近输出：\n${logExcerpt}`
+}
+
+/** 读取任务日志末尾最多 4KB，取最后 3 行非空内容（最多 600 字符）；失败静默返回空串。 */
+export function readLogExcerpt(taskId: string | undefined): string {
+  if (taskId === undefined || !/^[A-Za-z0-9_-]{1,64}$/.test(taskId)) return ''
+  const file = join(homedir(), 'Library', 'Logs', `dsh-cron-${taskId}.log`)
+  let fd: number | undefined
+  try {
+    const info = statSync(file)
+    if (!info.isFile() || info.size === 0) return ''
+    const length = Math.min(info.size, 4096)
+    const start = info.size - length
+    const buffer = Buffer.alloc(length)
+    fd = openSync(file, 'r')
+    const read = readSync(fd, buffer, 0, length, start)
+    if (read <= 0) return ''
+    let raw = buffer.subarray(0, read).toString('utf8').replace(/\r\n?/g, '\n').replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\uFFFD/g, '')
+    if (start > 0) {
+      const newline = raw.indexOf('\n')
+      if (newline < 0) return ''
+      raw = raw.slice(newline + 1)
+    }
+    const lines = raw.split('\n').map((line) => line.trimEnd()).filter((line) => line.trim() !== '').slice(-3)
+    if (lines.length === 0) return ''
+    return lines.map((line) => (line.length > 200 ? `${line.slice(0, 200)}…` : line)).join('\n').slice(-600)
+  } catch {
+    return ''
+  } finally {
+    if (fd !== undefined) try { closeSync(fd) } catch { /* 忽略关闭失败 */ }
+  }
 }
 
 interface MessageGatewayLike { push?: (platform: string, target: string, message: string, opts?: { title?: string }) => Promise<{ ok: boolean; detail: string }> }
@@ -284,15 +315,17 @@ export function listGatewayChannels(ctx: Context): GatewayChannelsInfo {
 
 /** 分发通知：dsh-* 走官方连接器，其余平台走 message-gateway 宿主服务（不再走 401 的 HTTP 路由）。 */
 export async function dispatchNotification(ctx: Context, request: CronNotifyRequest): Promise<CronNotifyResult> {
+  const excerpt = readLogExcerpt(request.taskId)
   if (request.platform.startsWith('dsh-')) {
-    return sendNativeNotification(ctx, request.platform, request.target, buildConnectorMessage(request))
+    return sendNativeNotification(ctx, request.platform, request.target, buildConnectorMessage(request, excerpt))
   }
   const gateway = ctx.get('messageGateway') as MessageGatewayLike | undefined
   if (gateway === undefined || gateway === null || typeof gateway.push !== 'function') {
     return { ok: false, detail: 'message-gateway 服务不可用：请启用 dsh-message-gateway 并连接该平台' }
   }
   try {
-    const result = await gateway.push(request.platform, request.target, `${request.description}\n退出码: ${request.exitCode}`, { title: 'cron 任务完成' })
+    const body = `${request.description}\n退出码: ${request.exitCode}${excerpt === '' ? '' : `\n\n最近输出：\n${excerpt}`}`
+    const result = await gateway.push(request.platform, request.target, body, { title: 'cron 任务完成' })
     return { ok: result.ok === true, detail: typeof result.detail === 'string' ? result.detail : '' }
   } catch (error) {
     return { ok: false, detail: error instanceof Error ? error.message : String(error) }

@@ -9,6 +9,7 @@ import type {} from '@deepseek-ai/dsh-subprocess'
 import type { Context } from '@deepseek-ai/cordis'
 import type { SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
 import type { CronEntry, CronView } from '../core/types.ts'
+import { decodeRunnerDsn, encodeRunnerDsn } from './runner-dsn.ts'
 
 /** 一次已完成的 crontab 调用。 */
 export interface CronRunResult {
@@ -105,11 +106,9 @@ export interface StrippedCommand {
 
 /** 解码 dsn（platform|target|描述 的 base64）为通知配置。 */
 function decodeNotify(dsn64: string): { platform: string; target: string } | null {
-  if (dsn64 === '' || dsn64 === '-') return null
-  const raw = Buffer.from(dsn64, 'base64').toString('utf8')
-  const [platform, target] = raw.split('|')
-  if (platform !== '' && target !== undefined && target !== '') return { platform, target }
-  return null
+  if (dsn64 === '-') return null
+  const meta = decodeRunnerDsn(dsn64)
+  return meta === null ? null : { platform: meta.platform, target: meta.target }
 }
 
 /**
@@ -153,10 +152,10 @@ export function stripNotify(command: string): { command: string; notify: { platf
  * @param command 纯命令（不含日志重定向）。
  * @param opts 通知配置 / 描述 / 重试参数。
  */
-export function withRunner(command: string, opts: { notify: { platform: string; target: string } | null; description: string; retries: number; retryDelaySec: number }): string {
+export function withRunner(command: string, opts: { notify: { platform: string; target: string } | null; description: string; retries: number; retryDelaySec: number; taskId?: string }): string {
   if (RUNNER_MARK.test(command.trim())) return command
   const cmd64 = Buffer.from(command).toString('base64')
-  const dsn = opts.notify !== null ? Buffer.from(`${opts.notify.platform}|${opts.notify.target}|${opts.description}`).toString('base64') : '-'
+  const dsn = opts.notify !== null ? encodeRunnerDsn({ platform: opts.notify.platform, target: opts.notify.target, description: opts.description, ...(opts.taskId !== undefined ? { taskId: opts.taskId } : {}) }) : '-'
   const retries = Math.max(0, Math.min(99, Math.floor(opts.retries || 0)))
   const delay = Math.max(1, Math.min(86400, Math.floor(opts.retryDelaySec || 60)))
   return `sh ${RUN_SCRIPT} '${cmd64}' ${retries} ${delay} '${dsn}'`

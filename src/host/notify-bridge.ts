@@ -5,6 +5,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { decodeRunnerDsn } from './runner-dsn.ts'
 
 /** 通知桥配置文件（bash 可直接 source）。 */
 export const BRIDGE_ENV_NAME = 'dsh-cron-panel-bridge.env'
@@ -15,6 +16,7 @@ export interface CronNotifyRequest {
   target: string
   description: string
   exitCode: number
+  taskId?: string
 }
 
 /** 通知发送结果。 */
@@ -22,26 +24,17 @@ export interface CronNotifyResult { ok: boolean; detail: string }
 
 const MAX_BODY_BYTES = 16 * 1024
 
-/** 解码 runner 传来的 base64 DSN：platform|target|description。 */
+/** 解码 runner 传来的 base64 DSN；v2 可携带 taskId（旧格式仍兼容）。 */
 export function decodeNotifyDsn(raw: string, exitHeader: string | undefined): CronNotifyRequest | null {
   const encoded = raw.trim()
   if (encoded === '' || encoded.length > MAX_BODY_BYTES) return null
-  let decoded: string
-  try {
-    decoded = Buffer.from(encoded, 'base64').toString('utf8')
-  } catch {
-    return null
-  }
-  const first = decoded.indexOf('|')
-  const second = decoded.indexOf('|', first + 1)
-  if (first <= 0 || second <= first + 1) return null
-  const platform = decoded.slice(0, first).trim()
-  const target = decoded.slice(first + 1, second).trim()
-  const description = decoded.slice(second + 1).trim()
+  const meta = decodeRunnerDsn(encoded)
+  if (meta === null) return null
+  const { platform, target, description } = meta
   if (platform.length > 64 || target.length > 512 || description.length > 4000) return null
   const parsedExit = Number.parseInt(exitHeader ?? '0', 10)
   const exitCode = Number.isFinite(parsedExit) ? Math.max(-1, Math.min(255, parsedExit)) : 0
-  return { platform, target, description, exitCode }
+  return meta.taskId === undefined ? { platform, target, description, exitCode } : { platform, target, description, exitCode, taskId: meta.taskId }
 }
 
 function tokenMatches(received: string | undefined, expected: string): boolean {

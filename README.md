@@ -15,6 +15,7 @@ DSH Web GUI 的定时任务面板：位于侧边栏工作区与设置之间，�
   - **本地正则即时解析**：中英文常见说法零延迟出结果，并把识别出的「要做什么」自动填入 Agent Prompt
   - **LLM 兜底精修**（v0.1.12 新增）：本地正则覆盖不到的语种与句式（日语、韩语、复杂表述等）自动交由默认模型解析；未配置模型或调用失败时静默回退本地正则，不打扰用户
 - **全屏详情**：点击任务在对话区全屏覆盖，右上角关闭；支持编辑 / 保存 / 删除 / 启停
+  - 细节（v0.1.23）：卡片按 `border-box` 限制在视口内（上下留 32px），窗口较矮时内容可滚动、底部「保存 / 取消」操作栏 sticky 常驻，不必滚到底找按钮
 - **下次执行预览**：编辑时输入 cron 表达式自动显示「接下来 5 次运行时间」，避免表达式写错
   - 修复（v0.1.12）：此前 `30 13 * * 3`（每周三 13:30）等表达式会被错误预览成「每天」，源于「日 / 周」字段语义判断有误；现已按 cron 规范修正，并改为逐日推进（低频表达式如 `0 0 29 2 *` 不再长时间阻塞）
 - **Agent Prompt 自动化任务**：除传统 Shell 脚本外，支持一键切换为「🤖 Agent Prompt 自动化」模式，到点由 DSH 在后台自动拉起会话执行指定的 Agent 提示词（例如每日自动代码巡检、晨间简报），并可将结果自动推送到企业微信或群聊
@@ -22,6 +23,7 @@ DSH Web GUI 的定时任务面板：位于侧边栏工作区与设置之间，�
   - 通知由系统 crontab 拉起的 runner 经仅监听 `127.0.0.1` 的带令牌回环桥交给宿主插件，再调用官方连接器或 `messageGateway` 宿主服务发送（修复旧版脚本硬编码 `:3080/gateway/push` 在 DSH 鉴权下 401 的问题）；发送失败原因写入 `~/.local/share/dsh-cron-notify.log`，任务本身的退出码不受通知影响。
   - 注意（v0.1.12）：**Agent Prompt 任务不触发此自动推送**。agent 会话本身就会产出消息，再被通知钩子重推一次会形成重复噪音；需要提醒时请在 Prompt 内让 agent 调用推送工具
   - 注意（v0.1.12）：**Agent Prompt 任务不触发此自动推送**。agent 会话本身就会产出消息，再被通知钩子重推一次会形成重复噪音；需要提醒时请在 Prompt 内让 agent 调用推送工具
+- **完成通知附带最近输出（v0.1.23 新增）**：Shell 任务完成后，推送正文在任务描述与退出码之后附上日志末尾最多 3 行非空输出（最多 600 字符，单行最多 200 字符，自动剥离 ANSI 控制码）；成功时一眼知道产出了什么，失败时在手机通知里就能看到最后的报错，无需回到工作台翻日志。只读取日志末尾 4KB，读不到则自动省略、不影响退出码；旧任务重新保存一次即可启用，敏感输出请自行确认通知渠道是否适合接收。
 - **立即运行**：任务详情里点「立即运行」直接执行一次命令（不经 cron 调度），查看退出码与输出——建完任务先验证再等调度
   - 注意（v0.1.12）：当前仅 Shell 命令支持即时执行。Agent Prompt 任务会返回提示而不真正拉起会话（避免长时间无反馈）；实时流式执行将在后续迭代提供
 - **失败自动重试**：可配置失败后自动重试次数与间隔（命令在子 shell 中执行，失败退出码触发重试）
@@ -76,7 +78,7 @@ npm run typecheck
 npm test
 ```
 
-全离线、hermetic：`npm test` 用 esbuild 打包内部模块并构建产物，在临时 HOME（`CRON_TEST_HOME` 断言隔离）下跑 314 项断言 —— 单元（cron 表达式与 next 时间、中英文自然语言、crontab 解析与 applyOperation、nl-llm 流、cron-service 读写失败路径）、集成（routes create/list/update/delete/parse-nl/logs/clear-log/run-now 与 4 个 `cron_panel_*` AI 工具全链路、异常参数）、冒烟（host/client bundle 装载、`apply` 注册路由 / 工具 / guidance）。假 runner 代替真实 crontab，不动你的定时任务。CI：`.github/workflows/test.yml`。
+全离线、hermetic：`npm test` 用 esbuild 打包内部模块并构建产物，在临时 HOME（`CRON_TEST_HOME` 断言隔离）下跑 362 项断言 —— 单元（cron 表达式与 next 时间、中英文自然语言、crontab 解析与 applyOperation、nl-llm 流、cron-service 读写失败路径）、集成（routes create/list/update/delete/parse-nl/logs/clear-log/run-now 与 4 个 `cron_panel_*` AI 工具全链路、异常参数）、冒烟（host/client bundle 装载、`apply` 注册路由 / 工具 / guidance）。假 runner 代替真实 crontab，不动你的定时任务。CI：`.github/workflows/test.yml`。
 
 
 ## 反馈

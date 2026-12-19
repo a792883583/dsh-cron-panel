@@ -2,6 +2,18 @@
 
 `dsh-cron-panel` 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.1.23] - 2026-12-19
+
+### Added
+
+- **完成通知附上任务最近输出**：Shell 任务完成后，推送正文在描述与退出码后追加日志末尾最多 3 行非空内容（只读末尾 4KB，最多 600 字符、单行 200 字符并截断，剥离 ANSI 控制码）；成功时一眼看到产物，失败时手机通知即可看到最后报错，不必再回工作台翻日志。读不到日志时自动省略、绝不影响退出码。
+- 通知 DSN 升级为 v2 并携带 `taskId`：`withRunner` 在创建/更新（含 AI 工具）时写入任务 id；解析兼容旧版 `platform|target|description`，非法 taskId 被忽略，日志读取前再次校验 id 防路径穿越。旧任务重新保存一次即可启用摘要。
+- 测试 352 → 362：新增 v2 DSN 往返与含竖线描述、非法/篡改 taskId、异常 JSON、日志摘要剥离颜色码与超长截断、缺失/非法 id、大日志只读尾部 4KB、网关通知携带摘要共 10 项断言。
+
+### Fixed
+
+- **矮窗口下编辑/新建任务弹窗底部被裁切、保存按钮要滚很远**：`.dsh-cron-card` 自身补 `box-sizing:border-box`，让 `max-height:calc(100vh - 64px)` 真正把卡片外框约束在视口内并恢复上下各 32px 留白（600px 高窗口由 top=11px 修正为 top=32px、bottom=568px）。操作栏 `.dsh-cron-actions` 改为 sticky 底栏（主题背景 + 顶部分隔线，暗色变量自动适配），内容滚动时「保存 / 取消」始终贴底可见，滚到底不会再被内容遮挡。已在最新 rc.4 用 600px 高视口截图与滚轮验证。
+
 ## [0.1.22] - 2026-12-18
 
 ### Changed
